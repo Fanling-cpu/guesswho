@@ -282,6 +282,26 @@ function modal(html,buttons){
 const bigP=id=>`<div class="bigp">${cardHTML(POOL[id])}</div>`;
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffle(arr,r){for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+/* ---------- Codes for 2-phone mode ---------- */
+const ALPHA='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 31 chars, no I/L/O/0/1
+function encode(id,seed){
+  const n=id*961+seed;                 // seed is 0..960
+  let v=n*37+((n*7+3)%37);             // add checksum
+  let s='';
+  for(let i=0;i<5;i++){s=ALPHA[v%31]+s;v=Math.floor(v/31);}
+  return s;
+}
+function decode(str){
+  const s=(str||'').trim().toUpperCase();
+  if(s.length!==5)return null;
+  let v=0;
+  for(const ch of s){const k=ALPHA.indexOf(ch);if(k<0)return null;v=v*31+k;}
+  const n=Math.floor(v/37),c=v%37;
+  if(c!==(n*7+3)%37)return null;       // wrong code
+  const id=Math.floor(n/961),seed=n%961;
+  if(id>=POOL.length)return null;
+  return {id,seed};
+}
 
 /* Board: 60 cards, categories spread evenly, gender gap ≤ 5,
    and at least 5 decoys with the same category + gender as the answer */
