@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Guess Who 估人物</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",Roboto,sans-serif;background:#14161f;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -18,6 +20,10 @@ body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",Robot
 .btn.ok{background:#389e0d}.btn.ok:disabled{background:#2a3a2a;color:#777}
 .btn.alt{background:#d48806}.btn.ghost{background:transparent;border:1px solid #556}
 .btn.warn{background:#a8071a}.btn.warn.on{background:#ff4d4f;box-shadow:0 0 0 3px #fff4}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.btn.opt.on{background:#1677ff;box-shadow:0 0 0 2px #fff6}
+.btn.opt .sub{color:#dde}
+.mbtns .btn.full{flex:1 1 100%}
 input{width:100%;padding:10px;border-radius:10px;border:0;font-size:16px;margin-top:8px;background:#2b2f45;color:#fff}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .chip{white-space:nowrap;background:#2b2f45;padding:6px 10px;border-radius:16px;font-size:12px;cursor:pointer}
@@ -34,6 +40,8 @@ input{width:100%;padding:10px;border-radius:10px;border:0;font-size:16px;margin-
 .card.fd{opacity:.3;filter:grayscale(1)}
 .card.out{opacity:.2;filter:grayscale(1)}
 .card.out::after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:#ff4d4f}
+.card.wrong{opacity:.35}
+.card.wrong::after{content:'❌';font-size:40px}
 .card.sel{outline:3px solid #52c41a;outline-offset:-3px}
 .guessing .card:not(.out){box-shadow:0 0 0 2px #ff4d4f}
 .hint{text-align:center;color:#ff7875;font-size:13px;padding-top:6px}
@@ -46,22 +54,35 @@ input{width:100%;padding:10px;border-radius:10px;border:0;font-size:16px;margin-
 .cover{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px;text-align:center}
 .cover .emoji{font-size:80px}
 .modal{position:fixed;inset:0;background:#000d;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
-.box{background:#1d2030;border-radius:16px;padding:18px;max-width:360px;width:100%;text-align:center}
+.box{background:#1d2030;border-radius:16px;padding:18px;max-width:360px;width:100%;text-align:center;max-height:90vh;overflow-y:auto}
 .mbtns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .mbtns .btn{flex:1}
 .bigp{width:170px;margin:10px auto}
 .bigp .en{font-size:14px}.bigp .zh{font-size:18px}
+.stat{font-size:13px;color:#ccd;margin-bottom:6px}
+.score{font-size:16px;text-align:center;margin:4px 0 6px}
+.score b{color:#ffd666;font-size:20px}
 .code{font-size:44px;letter-spacing:8px;font-weight:bold;background:#262a3d;border-radius:12px;padding:14px;margin:10px 0;color:#ffd666;font-family:monospace}
 .codein{text-align:center;font-size:28px;letter-spacing:6px;text-transform:uppercase;font-family:monospace}
-.tabs{display:flex;gap:6px;margin-bottom:8px}
-.tab{flex:1;text-align:center;padding:8px;border-radius:10px;background:#2b2f45;font-size:14px;font-weight:600}
-.tab.on{background:#1677ff}
-.stat{font-size:13px;color:#ccd;margin-bottom:6px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
+/* =====================================================================
+   🔥 FIREBASE CONFIG — replace this whole block with your own config
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "PASTE_HERE",
+  authDomain: "PASTE_HERE",
+  databaseURL: "PASTE_HERE",
+  projectId: "PASTE_HERE",
+  storageBucket: "PASTE_HERE",
+  messagingSenderId: "PASTE_HERE",
+  appId: "PASTE_HERE"
+};
+/* ===================================================================== */
+
 const store=(()=>{try{const L=window.localStorage;L.setItem('__t','1');L.removeItem('__t');return L}catch(e){const m={};return{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
 const CATS={hk:'HK & Asia 港亞明星',west:'Western 西方明星',sport:'Sports 體育',pol:'Politics 政治',biz:'Business 企業家',sci:'Science 科學家',hist:'Others 其他'};
 // [English name, 中文名, gender f/m, Wikipedia title (if different)]
@@ -153,7 +174,8 @@ biz:[
 ['Pansy Ho','何超瓊','f'],['Dong Mingzhu','董明珠','f'],['Vera Wang','王薇薇','f'],['Melinda French Gates','美琳達蓋茨','f'],
 ['Estée Lauder','雅詩蘭黛','f','Estée Lauder (businesswoman)'],['Indra Nooyi','盧英德','f'],['Elizabeth Holmes','伊莉莎白荷姆斯','f'],['Marissa Mayer','梅耶爾','f'],
 ['Martha Stewart','瑪莎史釗域','f'],['Kylie Jenner','凱莉珍娜','f'],['Larry Page','拉里佩奇','m'],['Sergey Brin','謝爾蓋布林','m'],['Giorgio Armani','喬治亞曼尼','m'],
-['Enzo Ferrari','恩佐法拉利','m'],['Bernard Arnault','貝爾納阿爾諾','m'], ['Rupert Murdoch','梅鐸','m'],
+['Enzo Ferrari','恩佐法拉利','m'],['Bernard Arnault','貝爾納阿爾諾','m'], ['Rupert Murdoch','梅鐸','m'],['Run Run Shaw','邵逸夫','m'],['Lee Shau-kee','李兆基','m'],
+['Zhang Yiming','張一鳴','m'],['Lei Jun','雷軍','m'],['Morris Chang','張忠謀','m'],['Ren Zhengfei','任正非','m']
 ],
 sci:[
 ['Albert Einstein','愛因斯坦','m'],['Isaac Newton','牛頓','m'],['Stephen Hawking','霍金','m'],['Marie Curie','居里夫人','f'],
@@ -192,7 +214,6 @@ hist:[
 };
 
 /* ---------- Dead / alive ---------- */
-// hk, west, sport, pol, biz: everyone alive EXCEPT names in DEAD
 const DEAD=new Set([
 'Leslie Cheung','Anita Mui','Bruce Lee','Ng Man-tat','Wong Ka-kui','Danny Chan','Lydia Shum','Teresa Teng',
 'Michael Jackson','Elvis Presley','Marilyn Monroe','Audrey Hepburn','Charlie Chaplin','John Lennon','Freddie Mercury','Kurt Cobain','David Bowie',
@@ -201,13 +222,12 @@ const DEAD=new Set([
 'Nelson Mandela','Mahatma Gandhi','Martin Luther King Jr.','Lee Kuan Yew','Margaret Thatcher','Indira Gandhi','Soong Ching-ling','Soong Mei-ling',
 'Eva Perón','Adolf Hitler','Benito Mussolini','Hideki Tojo','Joseph Stalin','Che Guevara','Fidel Castro','Franklin D. Roosevelt',
 'George Washington','Mikhail Gorbachev','Shinzo Abe','Jacqueline Kennedy',
-'Steve Jobs','Warren Buffett','Walt Disney','Stanley Ho','Henry Ford','Coco Chanel','Estée Lauder','Giorgio Armani','Enzo Ferrari'
+'Steve Jobs','Warren Buffett','Walt Disney','Stanley Ho','Henry Ford','Coco Chanel','Estée Lauder','Giorgio Armani','Enzo Ferrari','Run Run Shaw',
+'Lee Shau-kee'
 ]);
-// sci, hist: everyone dead EXCEPT names in ALIVE
 const ALIVE=new Set(['Tu Youyou','Valentina Tereshkova','Wang Yaping','J.K. Rowling']);
 
-/* ---------- Ethnicity: a = Asian, w = American/European (+ other non-Asian) ---------- */
-// hk = all Asian, west = all Western, others: Asian only if listed here
+/* ---------- Ethnicity ---------- */
 const ASIAN=new Set([
 'Yao Ming','Shohei Ohtani','Son Heung-min','Siobhan Haughey','Cheung Ka-long','Sarah Lee','Lee Lai-shan','Vivian Kong','Ma Long','Naomi Osaka',
 'Li Na','Eileen Gu','Quan Hongchan','Guo Jingjing','Deng Yaping','Lang Ping','Zhu Ting','Sun Yingsha','Kim Yuna','Lin Dan','Lee Chong Wei',
@@ -219,27 +239,28 @@ const ASIAN=new Set([
 'Laozi','Mencius','Sun Tzu','Zhuge Liang','Cao Cao','Liu Bei','Guan Yu','Yue Fei','Tang Taizong','Kangxi Emperor','Qianlong Emperor','Kublai Khan',
 'Zheng He','Du Fu','Su Shi','Sima Qian','Hua Tuo','Cai Lun','Xuanzang','Lin Zexu','Liu Bang','Xiang Yu','Zhu Yuanzhang','Bao Zheng',
 'Puyi','Koxinga','Hua Mulan','Wang Zhaojun','Xi Shi','Qiu Jin','Jin Yong','Eileen Chang',
-'Miyamoto Musashi','Oda Nobunaga','Toyotomi Hideyoshi','Tokugawa Ieyasu'
+'Miyamoto Musashi','Oda Nobunaga','Toyotomi Hideyoshi','Tokugawa Ieyasu','Run Run Shaw','Lee Shau-kee','Zhang Yiming','Lei Jun','Morris Chang','Ren Zhengfei'
 ]);
 
 const POOL=[];
 Object.keys(RAW).forEach(c=>RAW[c].forEach(r=>POOL.push({
   id:POOL.length,en:r[0],zh:r[1],cat:c,g:r[2],wiki:r[3]||r[0],
-  d:(c==='sci'||c==='hist')?!ALIVE.has(r[0]):DEAD.has(r[0]),          // true = dead
-  e:c==='hk'?'a':c==='west'?'w':(ASIAN.has(r[0])?'a':'w')            // a = Asian, w = Western
+  d:(c==='sci'||c==='hist')?!ALIVE.has(r[0]):DEAD.has(r[0]),
+  e:c==='hk'?'a':c==='west'?'w':(ASIAN.has(r[0])?'a':'w')
 })));
 const BOARD_SIZE=60;
-const MIN_SAME=5;   // at least 5 people (INCLUDING the answer) with same category + gender + ethnicity + dead/alive
-const MAX_GAP=5;    // |female − male| ≤ 5
+const MIN_SAME=5;
+const BIG_SIZE=90;
+const BIG_SAME=10;
+const MAX_GAP=5;
 const $=id=>document.getElementById(id);
 const app=$('app');
 
-/* ---------- Photos (Wikipedia + fallback) ---------- */
+/* ---------- Photos ---------- */
 const IMG_KEY='gw_img_v2';
 let IMG={};try{IMG=JSON.parse(store.getItem(IMG_KEY)||'{}')}catch(e){}
 const saveIMG=()=>{try{store.setItem(IMG_KEY,JSON.stringify(IMG))}catch(e){}};
 const enc=encodeURIComponent;
-
 function refreshPhotos(){
   document.querySelectorAll('.ph').forEach(ph=>{
     if(ph.querySelector('img'))return;
@@ -273,8 +294,6 @@ async function fetchChunk(chunk){
   }catch(e){return}
   for(const p of miss)await fallbackPhoto(p);
 }
-
-/* --- fallback sources --- */
 async function wikiThumb(lang,params){
   try{
     const d=await (await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=400&pilicense=any&${params}`)).json();
@@ -317,61 +336,32 @@ function modal(html,buttons){
   m.onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;m.remove();const f=buttons[+b.dataset.i].fn;if(f)f();};
   document.body.appendChild(m);refreshPhotos();
 }
+const closeModals=()=>document.querySelectorAll('.modal').forEach(m=>m.remove());
 const bigP=id=>`<div class="bigp">${cardHTML(POOL[id])}</div>`;
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffle(arr,r){for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
-
-/* ---------- Codes for 2-phone mode ---------- */
 const ALPHA='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-function encode(id,seed){
-  const n=id*961+seed;
-  let v=n*37+((n*7+3)%37);
-  let s='';
-  for(let i=0;i<5;i++){s=ALPHA[v%31]+s;v=Math.floor(v/31);}
-  return s;
-}
-function decode(str){
-  const s=(str||'').trim().toUpperCase();
-  if(s.length!==5)return null;
-  let v=0;
-  for(const ch of s){const k=ALPHA.indexOf(ch);if(k<0)return null;v=v*31+k;}
-  const n=Math.floor(v/37),c=v%37;
-  if(c!==(n*7+3)%37)return null;
-  const id=Math.floor(n/961),seed=n%961;
-  if(id>=POOL.length)return null;
-  return {id,seed};
-}
 
-/* Board: 60 cards, categories spread evenly, gender gap ≤ 5,
-   and at least 5 people (incl. answer) with same category + gender + ethnicity + dead/alive.
-   If fewer than 5 exist in the whole pool, ALL of them are put on the board. */
-function makeBoard(target,seed){
+/* ---------- Board builder ---------- */
+function makeBoard(target,seed,size=BOARD_SIZE,minSame=MIN_SAME){
   const r=rng(seed*1013+target*7+1);
-  const T=POOL[target],G=T.g,O=G==='f'?'m':'f';
+  const T=POOL[target],G=T.g,O2=G==='f'?'m':'f';
   const cats=Object.keys(CATS),n=cats.length;
   const avail=(c,g)=>POOL.filter(p=>p.cat===c&&p.g===g).length;
-
-  // 1. category quotas
-  const q={};cats.forEach(c=>q[c]=Math.floor(BOARD_SIZE/n));
-  shuffle(cats.slice(),r).slice(0,BOARD_SIZE%n).forEach(c=>q[c]++);
-
-  // 2. gender split per category, total female = 30, male = 30
+  const q={};cats.forEach(c=>q[c]=Math.floor(size/n));
+  shuffle(cats.slice(),r).slice(0,size%n).forEach(c=>q[c]++);
   const w={};let fs=0;
   cats.forEach(c=>{w[c]={f:Math.floor(q[c]/2)};fs+=w[c].f});
-  shuffle(cats.filter(c=>q[c]%2),r).forEach(c=>{if(fs<Math.floor(BOARD_SIZE/2)){w[c].f++;fs++}});
+  shuffle(cats.filter(c=>q[c]%2),r).forEach(c=>{if(fs<Math.floor(size/2)){w[c].f++;fs++}});
   cats.forEach(c=>w[c].m=q[c]-w[c].f);
-
-  // 3. look-alikes: same category + gender + ethnicity + dead/alive (as many as possible, up to MIN_SAME-1)
-  const twins=shuffle(POOL.filter(p=>p.id!==target&&p.cat===T.cat&&p.g===G&&p.e===T.e&&p.d===T.d),r).slice(0,MIN_SAME-1);
+  const twins=shuffle(POOL.filter(p=>p.id!==target&&p.cat===T.cat&&p.g===G&&p.e===T.e&&p.d===T.d),r).slice(0,minSame-1);
   let shift=Math.max(0,1+twins.length-w[T.cat][G]);
-  w[T.cat][G]+=shift;w[T.cat][O]-=shift;
+  w[T.cat][G]+=shift;w[T.cat][O2]-=shift;
   const others=shuffle(cats.filter(c=>c!==T.cat),r);
   for(let i=0;shift>0&&i<others.length*3;i++){
     const c=others[i%others.length];
-    if(w[c][G]>0&&w[c][O]<avail(c,O)){w[c][G]--;w[c][O]++;shift--;}
+    if(w[c][G]>0&&w[c][O2]<avail(c,O2)){w[c][G]--;w[c][O2]++;shift--;}
   }
-
-  // 4. fill (answer + look-alikes already placed)
   const used=new Set([target]),out=[target];
   twins.forEach(p=>{used.add(p.id);out.push(p.id)});
   const take=(list,k)=>{
@@ -384,53 +374,91 @@ function makeBoard(target,seed){
     const k=w[c][g]-(c===T.cat&&g===G?1+twins.length:0);
     take(POOL.filter(p=>p.cat===c&&p.g===g),k);
   }));
-
-  // 5. safety: if anything is short, add whichever gender is behind
-  while(out.length<BOARD_SIZE){
+  while(out.length<size){
     const f=out.filter(id=>POOL[id].g==='f').length,m=out.length-f;
     const g=f<=m?'f':'m';
     if(!take(POOL.filter(p=>p.g===g),1)&&!take(POOL,1))break;
   }
   return shuffle(out,r);
 }
-let S=null,guessMode=false;
-const save=()=>store.setItem('gw_state',JSON.stringify(S));
 
-/* ---------- Screens ---------- */
-function home(){
-  guessMode=false;
-  const saved=store.getItem('gw_state');
-  app.innerHTML=`<div class="home">
-    <h1>🕵️ Guess Who</h1><div style="font-size:22px">估人物</div>
-    <p class="muted">${POOL.length} famous people · ${BOARD_SIZE} per board</p>
-    <button class="btn big" id="b1">📱 1 Phone (Pass & Play)</button>
-    <button class="btn big" id="b2">📱📱 2 Phones (Code)</button>
-    ${saved?'<button class="btn big alt" id="b3">▶️ Resume last game</button>':''}
-    <button class="btn big ghost" id="b4">📖 Browse all ${POOL.length} people</button>
-    <div class="rules"><b>How to play</b><br>
-    1. Each player secretly picks a person.<br>
-    2. Your board = your opponent's pick + ${BOARD_SIZE-1} others, balanced across all categories, female/male gap ≤ ${MAX_GAP}, and at least ${MIN_SAME} people (including the answer) with the same category + gender + ethnicity (Asian / Western) + dead/alive as the answer (if fewer than ${MIN_SAME} exist, all of them).<br>
-    3. Take turns asking yes/no questions (e.g. "Is he a singer?" "Is she still alive?").<br>
-    4. Tap cards to dim / eliminate them. Tap again to restore.<br>
-    5. ⚡ Quick filter: tap Dead / Alive / Female / Male to dim everyone who doesn't match.<br>
-    6. Press 🎯 <b>Final guess</b> and tap your answer. First correct guess wins!</div></div>`;
-  $('b1').onclick=startPass;$('b2').onclick=startTwo;
-  $('b4').onclick=()=>picker({title:'All people',browse:true,back:home});
-  if(saved)$('b3').onclick=()=>{S=JSON.parse(saved);
-    if(S.mode==='two'){S.board?game():codeScreen()}
-    else if(S.players&&S.players[0].board)game(); else startPass();};
+/* ---------- Shared UI ---------- */
+let S=null;     // 1-phone match
+let O=null;     // 2-phone online connection
+const NAMES=['Player 1','Player 2'];
+const nm=i=>NAMES[i]+(O&&O.me===i?' (You 你)':'');
+const scoreHTML=(R=S)=>`<div class="score">${nm(0)} <b>${R.score[0]}</b> – <b>${R.score[1]}</b> ${nm(1)}<div class="sub">Game ${R.gameNo} · ${R.troll?'😈 Troll':'😇 Normal'} · ${R.need} out of ${R.bestOf} (first to ${R.need})</div></div>`;
+function matchState(troll,bo){return {v:3,troll,bestOf:bo,need:(bo+1)/2,score:[0,0],gameNo:0,starter:Math.floor(Math.random()*2),history:[],lastW:null}}
+function introHTML(R){
+  const why=R.gameNo===1?'🎲 Random draw 隨機抽中':'🏅 Won the last game 上局勝出';
+  const decider=R.bestOf>1&&R.score[0]===R.need-1&&R.score[1]===R.need-1;
+  const mp=R.bestOf>1&&!decider&&R.score.some(x=>x===R.need-1);
+  return `<h2>Game ${R.gameNo}</h2>${scoreHTML(R)}
+    ${decider?'<p style="color:#ff7875;font-weight:bold">🔥 Deciding game 決勝局！</p>':mp?'<p style="color:#ffd666;font-weight:bold">⚠️ Match point 賽點！</p>':''}
+    <p><b>${nm(R.starter)}</b> starts first<br><span class="muted">${why}</span></p>`;
 }
-function picker({title,sub='',onPick,browse=false,back}){
-  let sel=null,cat='all',q='';
+function betweenHTML(R){
+  const w=R.lastW,l=1-w;
+  return `<div class="cover"><div class="emoji">🏅</div><h2>${nm(w)} wins Game ${R.gameNo}!</h2>${scoreHTML(R)}
+    <p class="muted">${NAMES[w]} needs ${R.need-R.score[w]} more win${R.need-R.score[w]===1?'':'s'} · ${NAMES[l]} needs ${R.need-R.score[l]} more win${R.need-R.score[l]===1?'':'s'}</p>
+    <p><b>${nm(w)}</b> starts Game ${R.gameNo+1}.</p>
+    <button class="btn big ok" id="go" style="max-width:300px">Next game ▶</button>
+    <button class="btn ghost" id="hm">☰ Menu</button></div>`;
+}
+function championScreen(R,rematch,menu){
+  const w=R.lastW;
+  app.innerHTML=`<div class="cover"><div class="emoji">🏆</div>
+    <h1 style="margin:6px 0">${nm(w)} wins the match!</h1>
+    <div style="font-size:20px">🎊 恭喜 ${NAMES[w]} 勝出！🎊</div>
+    ${scoreHTML(R)}
+    <div class="rules" style="max-width:340px;width:100%">${R.history.map(h=>`Game ${h.g}: <b>${NAMES[h.w]}</b> won · ${h.q} question${h.q===1?'':'s'} asked`).join('<br>')}</div>
+    <button class="btn big ok" id="rm" style="max-width:300px">🔁 Rematch (same settings)</button>
+    <button class="btn ghost" id="hm">☰ Menu</button></div>`;
+  $('rm').onclick=rematch;$('hm').onclick=menu;
+}
+const trolledLock=(holder,cat)=>`<h2>😈 Trolled!</h2><div><b>${holder}</b> used 🔒 Category Lock.</div><div style="margin-top:8px">You can only pick from 你只可以揀：<br><b>${CATS[cat]}</b></div>`;
+const trolledBig=holder=>`<h2>😈 Trolled!</h2><div><b>${holder}</b> used 🧩 Big Board.</div><div style="margin-top:8px">Your board has <b>${BIG_SIZE}</b> people and at least <b>${BIG_SAME}</b> look-alikes of the answer.</div>`;
+const chooseModal=(title,ask,gs)=>modal(`<h2>${title}</h2><div class="muted">Choose ONE action:<br>❓ Ask ONE yes/no question, or 🎯 make ONE guess.</div>`,[
+  {t:'❓ Ask 發問',cls:'alt',fn:ask},{t:'🎯 Guess 估',cls:'warn',fn:gs}]);
+function cheatOffer(type,oppName,done){
+  const chooseCat=()=>modal('<h3>Lock which category?<br>鎖定邊個類別？</h3>',[
+    ...Object.keys(CATS).map(k=>({t:CATS[k],cls:'full',fn:()=>done(true,k)})),
+    {t:'← Back',cls:'ghost full',fn:offer}]);
+  function offer(){
+    if(type===1)modal(`<h2>🃏 Cheat card!</h2><h3>🔒 Category Lock 鎖定類別</h3><div class="muted">Choose one category. Both you and ${oppName} can only pick your secret person from it.</div>`,[
+      {t:"Don't use 唔用",fn:()=>done(false,null)},{t:'Use it 😈',cls:'alt',fn:chooseCat}]);
+    else modal(`<h2>🃏 Cheat card!</h2><h3>🧩 Big Board 大棋盤</h3><div class="muted">${oppName}'s board will have <b>${BIG_SIZE}</b> people instead of ${BOARD_SIZE}, with at least <b>${BIG_SAME}</b> look-alikes of your secret (same category + gender + ethnicity + dead/alive).</div>`,[
+      {t:"Don't use 唔用",fn:()=>done(false,null)},{t:'Use it 😈',cls:'alt',fn:()=>done(true,null)}]);
+  }
+  offer();
+}
+function setup(onStart,back){
+  let troll=false,bo=1;
+  app.innerHTML=`<div class="home"><h2>Match setup 比賽設定</h2>
+    <h3>1. Mode 模式</h3>
+    <div class="opts" id="md"><button class="btn opt on" data-v="0">😇 Normal<br><span class="sub">普通模式</span></button><button class="btn opt" data-v="1">😈 Troll<br><span class="sub">整蠱模式</span></button></div>
+    <h3>2. Series 賽制</h3>
+    <div class="opts" id="bo">${[1,3,5,7].map(n=>`<button class="btn opt ${n===1?'on':''}" data-v="${n}">${(n+1)/2} out of ${n}<br><span class="sub">First to ${(n+1)/2} win${n===1?'':'s'}</span></button>`).join('')}</div>
+    <button class="btn big ok" id="go">Start ▶</button>
+    <button class="btn ghost" id="hm">← Back</button></div>`;
+  const opt=(box,fn)=>$(box).querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+    $(box).querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');fn(+b.dataset.v);});
+  opt('md',v=>troll=!!v);opt('bo',v=>bo=v);
+  $('go').onclick=()=>onStart(troll,bo);
+  $('hm').onclick=back;
+}
+function picker({title,sub='',onPick,browse=false,back,lock=null}){
+  let sel=null,cat=lock||'all',q='';
+  const chipCats=lock?[lock]:['all',...Object.keys(CATS)];
   app.innerHTML=`<div class="top"><div class="row"><button class="btn sm" id="bk">←</button><div class="ttl">${title}<div class="sub">${sub}</div></div></div>
     <input id="q" placeholder="🔍 Search 搜尋 (English / 中文)">
-    <div class="chips">${['all',...Object.keys(CATS)].map(c=>`<span class="chip ${c==='all'?'on':''}" data-c="${c}">${c==='all'?'All 全部':CATS[c]}</span>`).join('')}</div></div>
+    <div class="chips">${chipCats.map(c=>`<span class="chip ${c===cat?'on':''}" data-c="${c}">${c==='all'?'All 全部':CATS[c]}</span>`).join('')}</div></div>
     <div class="grid" id="g"></div>
     ${browse?'':'<div class="bar"><button class="btn" id="rnd">🎲 Random</button><button class="btn ok" id="ok" disabled>Tap a person</button></div>'}`;
   const g=$('g');
   const draw=()=>{const list=POOL.filter(p=>(cat==='all'||p.cat===cat)&&(!q||(p.en+' '+p.zh+' '+p.wiki).toLowerCase().includes(q)));
     g.innerHTML=list.map(p=>cardHTML(p,p.id===sel?'sel':'')).join('');refreshPhotos();};
-  draw();loadImages(POOL);
+  draw();loadImages(lock?POOL.filter(p=>p.cat===lock):POOL);
   $('bk').onclick=back||home;
   $('q').oninput=e=>{q=e.target.value.trim().toLowerCase();draw()};
   document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));ch.classList.add('on');cat=ch.dataset.c;draw()});
@@ -439,7 +467,7 @@ function picker({title,sub='',onPick,browse=false,back}){
     g.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');
     $('ok').disabled=false;$('ok').textContent='✅ Confirm '+POOL[sel].zh;};
   $('ok').onclick=()=>{if(sel!==null)onPick(sel)};
-  $('rnd').onclick=()=>onPick(Math.floor(Math.random()*POOL.length));
+  $('rnd').onclick=()=>{const L=lock?POOL.filter(p=>p.cat===lock):POOL;onPick(L[Math.floor(Math.random()*L.length)].id)};
 }
 function revealPick(id,next){
   modal(`<div>Your secret person 你揀咗：</div>${bigP(id)}<div class="muted" style="font-size:13px">Remember it! Answer your opponent's questions honestly.</div>`,[{t:'Got it 👍',cls:'ok',fn:next}]);
@@ -448,100 +476,437 @@ function cover(text,next){
   app.innerHTML=`<div class="cover"><div class="emoji">🙈</div><h2>${text}</h2><button class="btn big" id="go" style="max-width:300px">I'm ready</button><button class="btn ghost" id="hm">← Menu</button></div>`;
   $('go').onclick=next;$('hm').onclick=home;
 }
-function startPass(){
-  S={mode:'pass',tab:0,players:[{name:'Player 1'},{name:'Player 2'}]};
-  cover('Give the phone to <b>Player 1</b>.<br>Player 2, look away!',()=>
-    picker({title:'Player 1: pick your secret person',sub:'Player 2 will guess this',back:home,onPick:a=>{
-      S.players[0].secret=a;
-      revealPick(a,()=>cover('Now give the phone to <b>Player 2</b>.<br>Player 1, look away!',()=>
-        picker({title:'Player 2: pick your secret person',sub:'Player 1 will guess this',back:home,onPick:b=>{
-          S.players[1].secret=b;
-          revealPick(b,()=>{
-            S.players.forEach((p,i)=>{p.target=S.players[1-i].secret;p.board=makeBoard(p.target,Math.floor(Math.random()*99999));p.elim=[];p.qf={d:'all',g:'all'};});
-            game();
-          });
-        }})));
-    }}));
-}
-function startTwo(){
-  picker({title:'Pick your secret person',sub:'Your opponent will guess this',back:home,onPick:id=>{
-    S={mode:'two',mySecret:id,myCode:encode(id,Math.floor(Math.random()*961))};save();
-    revealPick(id,codeScreen);
-  }});
-}
-function codeScreen(){
-  app.innerHTML=`<div class="home"><h2>Your code</h2><div class="code">${S.myCode}</div>
-    <p class="muted">Show this code to your opponent. They type it on their phone.</p>
-    <button class="btn" id="pk">👀 Show my secret</button>
-    <h3 style="margin-top:28px">Enter opponent's code</h3>
-    <input id="ci" class="codein" maxlength="5" placeholder="XXXXX" autocapitalize="characters" autocomplete="off">
-    <button class="btn big ok" id="jn">Start my board ▶</button>
-    <button class="btn ghost" id="hm">← Menu</button></div>`;
-  $('pk').onclick=()=>modal(`<div>Your secret:</div>${bigP(S.mySecret)}`,[{t:'Close'}]);
-  $('hm').onclick=home;
-  $('jn').onclick=()=>{const d=decode($('ci').value);
-    if(!d){modal('<h3>❌ Invalid code</h3><div class="muted">Please check and try again.</div>',[{t:'OK'}]);return}
-    S.target=d.id;S.board=makeBoard(d.id,d.seed);S.elim=[];S.qf={d:'all',g:'all'};game();};
-}
-const cur=()=>S.mode==='pass'?S.players[S.tab]:S;
-const QF=[['d','all','生死 All'],['d','dead','💀 Dead 已故'],['d','alive','🙂 Alive 在世'],['g','all','性別 All'],['g','f','♀ Female 女'],['g','m','♂ Male 男']];
-function game(){
-  const c=cur();
-  if(!c.qf)c.qf={d:'all',g:'all'};
-  save();
-  const left=()=>c.board.filter(id=>!c.elim.includes(id)).length;
-  app.innerHTML=`<div class="top">
-    ${S.mode==='pass'?`<div class="tabs">${S.players.map((p,i)=>`<div class="tab ${i===S.tab?'on':''}" data-t="${i}">${p.name}'s board</div>`).join('')}</div>`:''}
-    <div class="stat">${S.mode==='pass'?`<b>${c.name}</b> guessing · `:''}Remaining 剩低: <b id="lf">${left()}</b> / ${c.board.length}</div>
-    <div class="row"><button class="btn sm" id="mn">☰ Menu</button><button class="btn sm" id="sc">👀 Secret</button><button class="btn sm" id="rs">↺ Reset</button><button class="btn sm warn ${guessMode?'on':''}" id="gs">🎯 Final guess</button></div>
-    <div class="chips qf">${QF.map(([k,v,t],i)=>`${i===3?'<span class="sep"></span>':''}<span class="chip" data-k="${k}" data-v="${v}">${t}</span>`).join('')}</div>
-    ${guessMode?'<div class="hint">Tap the person you think is the answer (tap 🎯 again to cancel)</div>':''}
-  </div>
-  <div class="grid ${guessMode?'guessing':''}" id="g">${c.board.map(id=>cardHTML(POOL[id],c.elim.includes(id)?'out':'')).join('')}</div>`;
 
-  // quick filter (only dims, does not eliminate)
+/* Board screen used by both modes.
+   mode: 'none' (choosing) | 'ask' | 'guess' | 'done' (wrong guess, 1 phone) | 'view' (opponent's turn, 2 phones) */
+const QF=[['d','all','生死 All'],['d','dead','💀 Dead 已故'],['d','alive','🙂 Alive 在世'],['g','all','性別 All'],['g','f','♀ Female 女'],['g','m','♂ Male 男']];
+function boardScreen(o){
+  const c=o.c,A=o.mode;
   const hit=p=>(c.qf.d==='all'||(c.qf.d==='dead')===p.d)&&(c.qf.g==='all'||c.qf.g===p.g);
+  const left=()=>c.board.filter(id=>!c.elim.includes(id)&&hit(POOL[id])).length;
+  const hint=A==='ask'?'<div class="hint" style="color:#ffd666">❓ Ask ONE yes/no question, eliminate cards, then tap Pass</div>'
+    :A==='guess'?'<div class="hint">🎯 Tap the person you think is the answer</div>'
+    :A==='done'?'<div class="hint">❌ Wrong guess, your turn is over</div>'
+    :A==='view'?`<div class="hint" style="color:#91caff">${o.viewHint||''}</div>`:'';
+  app.innerHTML=`<div class="top">
+    ${o.score}
+    <div class="stat"><b>${o.title}</b> · ${o.status}<br>
+      Questions asked 已問: <b>${o.asked}</b> <span class="muted">(${o.oppName}: ${o.oppAsked})</span> · Remaining 剩低: <b id="lf">${left()}</b> / ${c.board.length}</div>
+    <div class="row"><button class="btn sm" id="mn">☰ Menu</button><button class="btn sm" id="sc">👀 My secret</button>${A==='ask'?'<button class="btn sm" id="rs">↺ Reset</button>':''}</div>
+    <div class="chips qf">${QF.map(([k,v,t],i)=>`${i===3?'<span class="sep"></span>':''}<span class="chip" data-k="${k}" data-v="${v}">${t}</span>`).join('')}</div>
+    ${hint}
+  </div>
+  <div class="grid ${A==='guess'?'guessing':''}" id="g">${c.board.map(id=>cardHTML(POOL[id],c.wrong.includes(id)?'out wrong':c.elim.includes(id)?'out':'')).join('')}</div>${o.bar||''}`;
   const applyQF=()=>{
     document.querySelectorAll('.qf .chip').forEach(ch=>ch.classList.toggle('on',c.qf[ch.dataset.k]===ch.dataset.v));
     document.querySelectorAll('#g .card').forEach(el=>el.classList.toggle('fd',!hit(POOL[+el.dataset.id])));
+    $('lf').textContent=left();
   };
   applyQF();
-  document.querySelectorAll('.qf .chip').forEach(ch=>ch.onclick=()=>{c.qf[ch.dataset.k]=ch.dataset.v;save();applyQF();});
-
+  document.querySelectorAll('.qf .chip').forEach(ch=>ch.onclick=()=>{c.qf[ch.dataset.k]=ch.dataset.v;o.onChange();applyQF();});
   loadImages(c.board.map(i=>POOL[i]));
-  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{S.tab=+t.dataset.t;guessMode=false;game()});
-  $('gs').onclick=()=>{guessMode=!guessMode;game()};
-  $('rs').onclick=()=>modal('<h3>Restore all cards on this board?</h3>',[{t:'Cancel'},{t:'Reset',cls:'warn',fn:()=>{c.elim=[];game()}}]);
-  $('mn').onclick=()=>modal('<h3>Menu</h3>',[{t:'Continue',cls:'ok'},{t:'Main menu',fn:home},{t:'End game',cls:'warn',fn:()=>{store.removeItem('gw_state');home()}}]);
-  $('sc').onclick=()=>{
-    if(S.mode==='two')modal(`<div>Your secret (your code: <b>${S.myCode}</b>)</div>${bigP(S.mySecret)}`,[{t:'Close'}]);
-    else modal('<h3>Whose secret?</h3><div class="muted">Opponent, look away!</div>',[
-      {t:"Player 1's pick",fn:()=>modal(`<div>Player 1's secret:</div>${bigP(S.players[0].secret)}`,[{t:'Close'}])},
-      {t:"Player 2's pick",fn:()=>modal(`<div>Player 2's secret:</div>${bigP(S.players[1].secret)}`,[{t:'Close'}])},
-      {t:'Cancel'}]);
-  };
+  $('mn').onclick=o.onMenu;
+  $('sc').onclick=()=>modal(`<div>Your secret 你揀咗：</div>${bigP(o.secret)}${o.secretNote||''}`,[{t:'Close'}]);
+  if(A==='ask')$('rs').onclick=()=>modal('<h3>Restore all cards on this board?</h3><div class="muted">Wrong guesses stay crossed out.</div>',[{t:'Cancel'},{t:'Reset',cls:'warn',fn:()=>{c.elim=c.wrong.slice();o.onChange();boardScreen(o)}}]);
   $('g').onclick=e=>{
     const card=e.target.closest('.card');if(!card)return;
     const id=+card.dataset.id;
-    if(guessMode){
-      modal(`<div>Final answer 最後答案：</div>${bigP(id)}`,[{t:'Cancel'},{t:'Yes! 確定',cls:'ok',fn:()=>{
-        guessMode=false;
-        if(id===c.target){
-          game();
-          modal(`<h2>🎉 Correct! 估中咗！</h2>${S.mode==='pass'?`<div><b>${c.name}</b> wins!</div>`:''}${bigP(id)}`,[{t:'New game',cls:'ok',fn:()=>{store.removeItem('gw_state');home()}},{t:'Close'}]);
-        }else{
-          if(!c.elim.includes(id))c.elim.push(id);
-          game();
-          modal(`<h2>❌ Wrong! 估錯！</h2><div>It's not ${POOL[id].en} ${POOL[id].zh}</div><div class="muted" style="font-size:13px;margin-top:6px">Classic rule: a wrong final guess loses.</div>`,[
-            {t:'Keep playing'},{t:'Reveal answer',cls:'warn',fn:()=>modal(`<div>The answer was:</div>${bigP(c.target)}`,[{t:'Close'}])}]);
-        }
-      }}]);
-      return;
+    if(c.wrong.includes(id))return;
+    if(A==='ask'){
+      const i=c.elim.indexOf(id);
+      if(i>=0){c.elim.splice(i,1);card.classList.remove('out')}else{c.elim.push(id);card.classList.add('out')}
+      $('lf').textContent=left();o.onChange();
+    }else if(A==='guess'){
+      modal(`<div>Your guess 你估：</div>${bigP(id)}`,[{t:'Cancel'},{t:'Yes! 確定',cls:'ok',fn:()=>o.onGuess(id)}]);
     }
-    const i=c.elim.indexOf(id);
-    if(i>=0){c.elim.splice(i,1);card.classList.remove('out')}else{c.elim.push(id);card.classList.add('out')}
-    $('lf').textContent=left();save();
   };
+  if(o.wire)o.wire();
+}
+
+/* ---------- Home ---------- */
+function home(){
+  if(O){O.ref.off();O=null}
+  closeModals();
+  const saved=store.getItem(KEY);
+  app.innerHTML=`<div class="home">
+    <h1>🕵️ Guess Who</h1><div style="font-size:22px">估人物</div>
+    <p class="muted">${POOL.length} famous people · ${BOARD_SIZE} per board</p>
+    <button class="btn big" id="b1">📱 1 Phone (pass & play)</button>
+    <button class="btn big" id="b2">📱📱 2 Phones (online)</button>
+    ${saved?'<button class="btn big alt" id="b3">▶️ Resume 1-phone match</button>':''}
+    <button class="btn big ghost" id="b4">📖 Browse all ${POOL.length} people</button>
+    <div class="rules"><b>How to play</b><br>
+    1. Choose 😇 Normal or 😈 Troll mode, and 1 out of 1 / 2 out of 3 / 3 out of 5 / 4 out of 7.<br>
+    2. Game 1: the app randomly picks who starts. After that, the winner of each game starts the next game.<br>
+    3. Each player secretly picks a person. Your board = your opponent's pick + ${BOARD_SIZE-1} others (female/male gap ≤ ${MAX_GAP}, at least ${MIN_SAME} look-alikes of the answer).<br>
+    4. On your turn choose ONE action:<br>
+    · ❓ <b>Ask</b>: ask ONE yes/no question, tap cards to eliminate, then tap ⏭ Pass.<br>
+    · 🎯 <b>Guess</b>: tap one card. Wrong → that person is crossed out and your turn ends. Correct → you win the game.<br>
+    5. ⚡ Quick filter: tap Dead / Alive / Female / Male to dim everyone who doesn't match.<br>
+    6. 😈 Troll mode: each game, one random player gets a secret cheat card. 🔒 Category Lock: both players must pick from one category. 🧩 Big Board: the opponent's board has ${BIG_SIZE} people and at least ${BIG_SAME} look-alikes. If it's not used, the game plays like Normal mode.<br>
+    7. 📱📱 2 Phones: one player taps Create room and shares the 5-letter code, the other taps Join. Ask and answer questions face-to-face or by call/chat.</div></div>`;
+  $('b1').onclick=()=>setup(startMatch,home);
+  $('b2').onclick=onlineMenu;
+  $('b4').onclick=()=>picker({title:'All people',browse:true,back:home});
+  if(saved)$('b3').onclick=()=>{try{S=JSON.parse(saved)}catch(e){S=null}resume();};
+}
+
+/* =====================================================================
+   1 PHONE (pass & play)
+   ===================================================================== */
+const KEY='gw_match_v3';
+const save=()=>{if(S)store.setItem(KEY,JSON.stringify(S))};
+const turnText=()=>`Game ${S.gameNo} · <b>${NAMES[S.turn]}</b>'s turn<br>Give the phone to <b>${NAMES[S.turn]}</b>.<br>${NAMES[1-S.turn]}, look away!`;
+function resume(){
+  if(!S||S.v!==3){store.removeItem(KEY);S=null;home();return}
+  if(S.phase==='play'){
+    if(S.action==='done'){S.turn=1-S.turn;S.action=null;}
+    save();cover(turnText(),game);
+  }else if(S.phase==='over')betweenGames();
+  else{S.gameNo--;newGame();}
+}
+function startMatch(troll,bo){S=matchState(troll,bo);newGame();}
+function newGame(){
+  S.gameNo++;S.phase='setup';S.turn=S.starter;S.action=null;
+  S.players=NAMES.map(n=>({name:n,secret:null,target:null,board:null,elim:[],wrong:[],qf:{d:'all',g:'all'},asked:0,big:false,bigSeen:false}));
+  S.cheat=S.troll?{p:Math.floor(Math.random()*2),type:1+Math.floor(Math.random()*2),used:false,cat:null}:null;
+  save();
+  app.innerHTML=`<div class="cover"><div class="emoji">${S.troll?'😈':'🎮'}</div>${introHTML(S)}
+    <button class="btn big" id="go" style="max-width:300px">Continue ▶</button>
+    <button class="btn ghost" id="hm">← Menu</button></div>`;
+  $('go').onclick=S.troll?cheatStep:()=>pickStep([0,1],0);
+  $('hm').onclick=home;
+}
+function cheatStep(){
+  const h=S.cheat.p,o=1-h;
+  cover(`Give the phone to <b>${NAMES[h]}</b>.<br>${NAMES[o]}, look away!`,()=>{
+    app.innerHTML='<div class="cover"><div class="emoji">🃏</div></div>';
+    cheatOffer(S.cheat.type,NAMES[o],(used,cat)=>{S.cheat.used=used;S.cheat.cat=cat;save();pickStep([h,o],0);});
+  });
+}
+function pickStep(order,k){
+  if(k>=2){buildBoards();return}
+  const i=order[k],o=1-i;
+  const lock=S.cheat&&S.cheat.used&&S.cheat.type===1?S.cheat.cat:null;
+  const start=()=>{
+    picker({title:`${NAMES[i]}: pick your secret person`,sub:lock?`🔒 Only ${CATS[lock]}`:`${NAMES[o]} will guess this`,lock,back:home,onPick:id=>{
+      S.players[i].secret=id;save();revealPick(id,()=>pickStep(order,k+1));}});
+    if(lock&&i!==S.cheat.p)modal(trolledLock(NAMES[S.cheat.p],lock),[{t:'OK',cls:'ok'}]);
+  };
+  if(k===0&&S.troll)start();
+  else cover(`Give the phone to <b>${NAMES[i]}</b>.<br>${NAMES[o]}, look away!`,start);
+}
+function buildBoards(){
+  const c=S.cheat,big=c&&c.used&&c.type===2;
+  S.players.forEach((p,i)=>{
+    p.target=S.players[1-i].secret;
+    p.big=!!(big&&i!==c.p);
+    p.board=makeBoard(p.target,Math.floor(Math.random()*99999),p.big?BIG_SIZE:BOARD_SIZE,p.big?BIG_SAME:MIN_SAME);
+  });
+  S.phase='play';S.turn=S.starter;S.action=null;save();
+  cover(turnText(),game);
+}
+function nextTurn(){S.turn=1-S.turn;S.action=null;save();cover(turnText(),game);}
+function game(){
+  const c=S.players[S.turn],o=1-S.turn,A=S.action;
+  if(!c.qf)c.qf={d:'all',g:'all'};
+  if(!c.wrong)c.wrong=[];
+  save();
+  boardScreen({
+    c,mode:A||'none',score:scoreHTML(),title:`${c.name}'s board`,
+    status:A==='ask'?'❓ Asking 發問中':A==='guess'?'🎯 Guessing 估緊':A==='done'?'⏹ Turn over 回合完':'✅ Your turn 到你',
+    asked:c.asked,oppName:NAMES[o],oppAsked:S.players[o].asked,secret:c.secret,
+    secretNote:`<div class="muted" style="font-size:13px">${NAMES[o]}, look away!</div>`,
+    bar:A==='ask'?'<div class="bar"><button class="btn ok" id="ps">⏭ Done, Pass 問完 Pass</button></div>'
+      :A==='done'?`<div class="bar"><button class="btn ok" id="ho">⏭ Hand phone to ${NAMES[o]}</button></div>`:'',
+    onChange:save,
+    onMenu:()=>modal('<h3>Menu</h3>',[{t:'Continue',cls:'ok'},{t:'Main menu',fn:home},{t:'End match',cls:'warn',fn:()=>{store.removeItem(KEY);S=null;home()}}]),
+    onGuess:guess,
+    wire:()=>{
+      if(A==='ask')$('ps').onclick=()=>modal(`<h3>Finished your question?</h3><div class="muted">The turn goes to ${NAMES[o]}.</div>`,[{t:'Cancel'},{t:'⏭ Pass',cls:'ok',fn:nextTurn}]);
+      if(A==='done')$('ho').onclick=nextTurn;
+    }
+  });
+  const choose=()=>chooseModal(`${c.name}'s turn`,()=>{S.action='ask';c.asked++;game()},()=>{S.action='guess';game()});
+  if(c.big&&!c.bigSeen){c.bigSeen=true;save();modal(trolledBig(NAMES[o]),[{t:'OK',cls:'ok',fn:A===null?choose:null}]);}
+  else if(A===null)choose();
+}
+function guess(id){
+  const c=S.players[S.turn];
+  if(id===c.target){endGame(id);return}
+  c.wrong.push(id);if(!c.elim.includes(id))c.elim.push(id);
+  S.action='done';game();
+  modal(`<h2>❌ Wrong! 估錯！</h2><div>It's not ${POOL[id].en} ${POOL[id].zh}</div><div class="muted" style="font-size:13px;margin-top:6px">Your turn is over. The turn passes to ${NAMES[1-S.turn]}.</div>`,[{t:'Back to my board',cls:'ok'}]);
+}
+function endGame(id){
+  const w=S.turn;
+  S.score[w]++;S.starter=w;S.lastW=w;S.phase='over';S.action=null;
+  S.history.push({g:S.gameNo,w,q:S.players[w].asked});
+  save();
+  app.innerHTML='<div class="cover"><div class="emoji">🎉</div></div>';
+  modal(`<h2>🎉 Correct! 估中咗！</h2><div><b>${NAMES[w]}</b> wins Game ${S.gameNo}!</div>${bigP(id)}<div class="muted">Questions asked: ${S.players[w].asked}</div>`,[{t:'Next ▶',cls:'ok',fn:loserReveal}]);
+}
+function loserReveal(){
+  const l=1-S.lastW;
+  modal(`<h3>${NAMES[l]}, the answer was<br>你要估嘅係：</h3>${bigP(S.players[l].target)}`,[{t:'Continue ▶',cls:'ok',fn:betweenGames}]);
+}
+function betweenGames(){
+  if(S.score[S.lastW]>=S.need){champion();return}
+  app.innerHTML=betweenHTML(S);
+  $('go').onclick=newGame;$('hm').onclick=home;
+}
+function champion(){
+  const troll=S.troll,bo=S.bestOf;
+  store.removeItem(KEY);
+  championScreen(S,()=>startMatch(troll,bo),home);
+}
+
+/* =====================================================================
+   2 PHONES (Firebase Realtime Database)
+   ===================================================================== */
+const OKEY='gw_online_v1';
+let DB=null;
+function db(){
+  if(DB)return DB;
+  if(typeof firebase==='undefined'||!firebaseConfig.databaseURL||firebaseConfig.databaseURL.indexOf('PASTE')>=0)return null;
+  try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);DB=firebase.database();}catch(e){DB=null}
+  return DB;
+}
+function norm(R){
+  R.score=[(R.score&&R.score[0])||0,(R.score&&R.score[1])||0];
+  R.history=R.history?Object.values(R.history):[];
+  ['sec0','sec1','lastW','ev','cheat','action','turn'].forEach(k=>{if(R[k]===undefined)R[k]=null});
+  if(R.cheat&&R.cheat.cat===undefined)R.cheat.cat=null;
+  R.a0=R.a0||0;R.a1=R.a1||0;R.match=R.match||1;
+  return R;
+}
+function onNewGame(R){
+  R.gameNo++;R.phase=R.troll?'cheat':'pick';R.turn=R.starter;R.action=null;
+  R.sec0=null;R.sec1=null;R.a0=0;R.a1=0;R.ev=null;
+  R.s0=Math.floor(Math.random()*99999);R.s1=Math.floor(Math.random()*99999);
+  R.cheat=R.troll?{p:Math.floor(Math.random()*2),type:1+Math.floor(Math.random()*2),used:false,cat:null}:null;
+}
+const errModal=e=>modal(`<h3>⚠️ Connection error</h3><div class="muted">${(e&&e.message)||e}</div>`,[{t:'OK'}]);
+function tx(fn){
+  if(!O)return;
+  return O.ref.transaction(cur=>{if(cur===null)return null;const X=norm(cur);return fn(X)?X:undefined;}).catch(errModal);
+}
+function onlineMenu(){
+  if(!db()){modal('<h3>⚠️ Firebase not set up</h3><div class="muted">Paste your firebaseConfig into index.html first (see instructions).</div>',[{t:'OK'}]);return}
+  let sv=null;try{sv=JSON.parse(store.getItem(OKEY)||'null')}catch(e){}
+  app.innerHTML=`<div class="home"><h2>📱📱 2 Phones (online)</h2>
+    <button class="btn big ok" id="cr">➕ Create room 開房</button>
+    <h3 style="margin-top:24px">Join room 入房</h3>
+    <input id="ci" class="codein" maxlength="5" placeholder="XXXXX" autocapitalize="characters" autocomplete="off">
+    <button class="btn big" id="jn">Join ▶</button>
+    ${sv?`<button class="btn big alt" id="rj">▶️ Rejoin room ${sv.room}</button>`:''}
+    <button class="btn ghost" id="hm">← Menu</button></div>`;
+  $('cr').onclick=()=>setup(createRoom,onlineMenu);
+  $('jn').onclick=()=>joinRoom($('ci').value);
+  if(sv)$('rj').onclick=()=>connect(sv.room,sv.me);
+  $('hm').onclick=home;
+}
+async function createRoom(troll,bo){
+  app.innerHTML='<div class="cover"><div class="emoji">📡</div><h2>Creating room…</h2></div>';
+  for(let t=0;t<10;t++){
+    let code='';for(let i=0;i<5;i++)code+=ALPHA[Math.floor(Math.random()*ALPHA.length)];
+    const R=Object.assign(matchState(troll,bo),{phase:'lobby',joined:false,created:Date.now(),match:1});
+    try{
+      const res=await db().ref('rooms/'+code).transaction(cur=>cur===null?R:undefined);
+      if(res.committed){connect(code,0);return}
+    }catch(e){errModal(e);onlineMenu();return}
+  }
+  modal('<h3>Could not create a room. Try again.</h3>',[{t:'OK'}]);onlineMenu();
+}
+async function joinRoom(raw){
+  const code=(raw||'').trim().toUpperCase();
+  if(code.length!==5){modal('<h3>❌ Please enter the 5-letter code</h3>',[{t:'OK'}]);return}
+  let sv=null;try{sv=JSON.parse(store.getItem(OKEY)||'null')}catch(e){}
+  if(sv&&sv.room===code){connect(code,sv.me);return}
+  let full=false;
+  try{
+    const res=await db().ref('rooms/'+code).transaction(cur=>{
+      if(cur===null)return null;
+      if(cur.joined){full=true;return}
+      full=false;const X=norm(cur);X.joined=true;onNewGame(X);return X;
+    });
+    if(res.committed&&res.snapshot.exists()){connect(code,1);return}
+    modal(full?'<h3>❌ Room is full 房間已滿</h3>':'<h3>❌ Room not found 搵唔到房間</h3><div class="muted">Please check the code.</div>',[{t:'OK'}]);
+  }catch(e){errModal(e)}
+}
+function connect(code,me){
+  if(O&&O.ref)O.ref.off();
+  O={room:code,me,ref:db().ref('rooms/'+code),S:null,key:null,shown:null,after:null};
+  store.setItem(OKEY,JSON.stringify({room:code,me}));
+  app.innerHTML='<div class="cover"><div class="emoji">📡</div><h2>Connecting…</h2></div>';
+  O.ref.on('value',snap=>{
+    if(!O||O.room!==code)return;
+    const v=snap.val();
+    if(!v){
+      O.ref.off();O=null;store.removeItem(OKEY);store.removeItem('gw_loc_'+code);
+      home();modal('<h3>Room closed 房間已關閉</h3><div class="muted">The match was ended, or this room does not exist.</div>',[{t:'OK'}]);return;
+    }
+    O.S=norm(v);
+    if(O.shown===null)O.shown=O.S.ev?O.S.ev.n:0;
+    const k=viewKey();
+    if(k!==O.key){
+      O.key=k;closeModals();renderOnline();
+      if(O&&O.after){const f=O.after;O.after=null;f();}
+    }
+  },err=>{errModal(err);home();});
+}
+function viewKey(){
+  const R=O.S,me=O.me,k=[R.match,R.phase,R.gameNo];
+  if(R.phase==='lobby')k.push(R.joined);
+  if(R.phase==='pick')k.push(R['sec'+me]!==null);
+  if(R.phase==='play')k.push(R.turn,R.action,R.ev?R.ev.n:0);
+  if(R.phase==='over')k.push(R.score.join('-'));
+  return k.join('|');
+}
+function loc(){
+  const R=O.S;let L=null;
+  try{L=JSON.parse(store.getItem('gw_loc_'+O.room)||'null')}catch(e){}
+  if(!L||L.m!==R.match||L.g!==R.gameNo)L={m:R.match,g:R.gameNo,elim:[],wrong:[],qf:{d:'all',g:'all'},bigSeen:false,lockSeen:false,introSeen:false,resSeen:false};
+  return L;
+}
+const saveLoc=L=>store.setItem('gw_loc_'+O.room,JSON.stringify(L));
+function leaveOnline(){home();}
+function endRoom(){
+  const r=O.ref,code=O.room;
+  store.removeItem(OKEY);store.removeItem('gw_loc_'+code);
+  O.ref.off();O=null;r.remove().catch(()=>{});home();
+}
+function onlineMenuModal(){
+  modal(`<h3>Menu</h3><div class="muted">Room ${O.room} · You are ${NAMES[O.me]}</div>`,[
+    {t:'Continue',cls:'ok full'},
+    {t:'Leave (rejoin later) 暫時離開',cls:'full',fn:leaveOnline},
+    {t:'End match for both 結束比賽',cls:'warn full',fn:()=>modal('<h3>End the match for both players?</h3>',[{t:'Cancel'},{t:'End',cls:'warn',fn:endRoom}])}]);
+}
+function waitScreen(emoji,text,extra=''){
+  app.innerHTML=`<div class="cover"><div class="emoji">${emoji}</div><h2>${text}</h2>${O.S.phase==='lobby'?'':scoreHTML(O.S)}${extra}<p class="muted">Room ${O.room} · You are ${NAMES[O.me]}</p><button class="btn ghost" id="hm">☰ Menu</button></div>`;
+  $('hm').onclick=onlineMenuModal;
+}
+function withIntro(next){
+  const L=loc();
+  if(L.introSeen){if(next)next();return}
+  L.introSeen=true;saveLoc(L);
+  modal(introHTML(O.S),[{t:'OK ▶',cls:'ok',fn:next}]);
+}
+function renderOnline(){
+  const p=O.S.phase;
+  if(p==='lobby')return onLobby();
+  if(p==='cheat')return onCheat();
+  if(p==='pick')return onPick();
+  if(p==='play')return onPlay();
+  if(p==='over')return onOver();
+}
+function onLobby(){
+  const R=O.S;
+  app.innerHTML=`<div class="home"><h2>Room code 房間號碼</h2><div class="code">${O.room}</div>
+    <p class="muted">Ask your opponent to tap 📱📱 2 Phones → Join, then type this code.</p>
+    <p>${R.troll?'😈 Troll':'😇 Normal'} · ${R.need} out of ${R.bestOf}</p>
+    <p>⏳ Waiting for opponent… 等緊對手</p>
+    <button class="btn ghost" id="hm">☰ Menu</button></div>`;
+  $('hm').onclick=onlineMenuModal;
+}
+function onCheat(){
+  const R=O.S,me=O.me,c=R.cheat,g=R.gameNo,holder=c.p===me;
+  waitScreen(holder?'🃏':'⏳',holder?'You got a cheat card! 你抽到作弊卡！':`Waiting for ${NAMES[c.p]}… 等緊對手`);
+  withIntro(()=>{
+    if(holder)cheatOffer(c.type,NAMES[1-me],(used,cat)=>tx(X=>{
+      if(X.phase!=='cheat'||X.gameNo!==g)return false;
+      X.cheat.used=used;X.cheat.cat=cat;X.phase='pick';return true;}));
+  });
+}
+function onPick(){
+  const R=O.S,me=O.me,op=1-me,g=R.gameNo;
+  if(R['sec'+me]!==null){
+    waitScreen('⏳',`Waiting for ${NAMES[op]} to pick… 等緊對手揀人`,`<div class="muted">Your secret 你揀咗：</div>${bigP(R['sec'+me])}`);
+    return;
+  }
+  const lock=R.cheat&&R.cheat.used&&R.cheat.type===1?R.cheat.cat:null;
+  waitScreen('🎮','Get ready 準備');
+  withIntro(()=>{
+    picker({title:'Pick your secret person',sub:lock?`🔒 Only ${CATS[lock]}`:`${NAMES[op]} will guess this`,lock,back:onlineMenuModal,onPick:id=>{
+      revealPick(id,()=>tx(X=>{
+        if(X.phase!=='pick'||X.gameNo!==g||X['sec'+me]!==null)return false;
+        X['sec'+me]=id;
+        if(X['sec'+op]!==null){X.phase='play';X.turn=X.starter;X.action=null;}
+        return true;}));
+    }});
+    const L=loc();
+    if(lock&&me!==R.cheat.p&&!L.lockSeen){L.lockSeen=true;saveLoc(L);modal(trolledLock(NAMES[R.cheat.p],lock),[{t:'OK',cls:'ok'}]);}
+  });
+}
+function onPlay(){
+  const R=O.S,me=O.me,op=1-me,g=R.gameNo,L=loc();
+  const big=!!(R.cheat&&R.cheat.used&&R.cheat.type===2&&R.cheat.p!==me);
+  const c={board:makeBoard(R['sec'+op],R['s'+me],big?BIG_SIZE:BOARD_SIZE,big?BIG_SAME:MIN_SAME),elim:L.elim,wrong:L.wrong,qf:L.qf};
+  const mine=R.turn===me,A=mine?(R.action||'none'):'view';
+  const sync=()=>{L.elim=c.elim;L.wrong=c.wrong;L.qf=c.qf;saveLoc(L)};
+  boardScreen({
+    c,mode:A,score:scoreHTML(R),title:'Your board 你嘅棋盤',
+    status:mine?(R.action==='ask'?'❓ Asking 發問中':R.action==='guess'?'🎯 Guessing 估緊':'✅ Your turn 到你'):`⏳ ${NAMES[op]}'s turn`,
+    viewHint:R.action==='ask'?`❓ ${NAMES[op]} is asking you a question. Answer honestly 誠實回答!`
+      :R.action==='guess'?`🎯 ${NAMES[op]} is making a guess…`:`⏳ ${NAMES[op]} is choosing an action…`,
+    asked:R['a'+me],oppName:NAMES[op],oppAsked:R['a'+op],secret:R['sec'+me],
+    bar:A==='ask'?'<div class="bar"><button class="btn ok" id="ps">⏭ Done, Pass 問完 Pass</button></div>':'',
+    onChange:sync,onMenu:onlineMenuModal,
+    onGuess:id=>{
+      if(id===R['sec'+op]){
+        tx(X=>{
+          if(X.phase!=='play'||X.gameNo!==g||X.turn!==me)return false;
+          X.score[me]++;X.starter=me;X.lastW=me;X.phase='over';X.action=null;
+          X.history.push({g:X.gameNo,w:me,q:X['a'+me]});return true;});
+      }else{
+        c.wrong.push(id);if(!c.elim.includes(id))c.elim.push(id);sync();
+        O.after=()=>modal(`<h2>❌ Wrong! 估錯！</h2><div>It's not ${POOL[id].en} ${POOL[id].zh}</div><div class="muted" style="font-size:13px;margin-top:6px">Your turn is over. The turn passes to ${NAMES[op]}.</div>`,[{t:'OK',cls:'ok'}]);
+        tx(X=>{
+          if(X.phase!=='play'||X.gameNo!==g||X.turn!==me)return false;
+          X.turn=op;X.action=null;X.ev={t:'wrong',by:me,id,n:(X.ev?X.ev.n:0)+1};return true;});
+      }
+    },
+    wire:()=>{
+      if(A==='ask')$('ps').onclick=()=>modal(`<h3>Finished your question?</h3><div class="muted">The turn goes to ${NAMES[op]}.</div>`,[{t:'Cancel'},{t:'⏭ Pass',cls:'ok',fn:()=>tx(X=>{
+        if(X.phase!=='play'||X.gameNo!==g||X.turn!==me||X.action!=='ask')return false;
+        X.turn=op;X.action=null;X.ev={t:'pass',by:me,n:(X.ev?X.ev.n:0)+1};return true;})}]);
+    }
+  });
+  const steps=[];
+  if(big&&!L.bigSeen)steps.push(next=>{L.bigSeen=true;saveLoc(L);modal(trolledBig(NAMES[op]),[{t:'OK',cls:'ok',fn:next}]);});
+  const ev=R.ev;
+  if(mine&&!R.action&&ev&&ev.by===op&&ev.n>O.shown)steps.push(next=>{
+    O.shown=ev.n;
+    modal(ev.t==='wrong'
+      ?`<h3>${NAMES[op]} guessed 對手估咗：</h3>${bigP(ev.id)}<div>❌ Wrong! Your turn 到你！</div>`
+      :`<h3>${NAMES[op]} finished asking.</h3><div>✅ Your turn 到你！</div>`,[{t:'OK',cls:'ok',fn:next}]);
+  });
+  if(mine&&!R.action)steps.push(()=>chooseModal('Your turn 到你',
+    ()=>tx(X=>{if(X.phase!=='play'||X.gameNo!==g||X.turn!==me||X.action)return false;X.action='ask';X['a'+me]++;return true;}),
+    ()=>tx(X=>{if(X.phase!=='play'||X.gameNo!==g||X.turn!==me||X.action)return false;X.action='guess';return true;})));
+  const run=i=>{if(i<steps.length)steps[i](()=>run(i+1))};
+  run(0);
+}
+function onOver(){
+  const R=O.S,me=O.me,w=R.lastW,g=R.gameNo,m=R.match,L=loc();
+  if(R.score[w]>=R.need){
+    championScreen(R,()=>tx(X=>{
+      if(X.phase!=='over'||X.match!==m)return false;
+      Object.assign(X,matchState(X.troll,X.bestOf));X.match=m+1;onNewGame(X);return true;}),onlineMenuModal);
+  }else{
+    app.innerHTML=betweenHTML(R);
+    $('go').onclick=()=>tx(X=>{
+      if(X.phase!=='over'||X.gameNo!==g||X.match!==m)return false;
+      onNewGame(X);return true;});
+    $('hm').onclick=onlineMenuModal;
+  }
+  if(!L.resSeen){
+    L.resSeen=true;saveLoc(L);
+    modal(w===me
+      ?`<h2>🎉 Correct! 估中咗！</h2><div>You win Game ${g}!</div>${bigP(R['sec'+(1-me)])}<div class="muted">Questions asked: ${R['a'+me]}</div>`
+      :`<h2>😢 ${NAMES[w]} guessed correctly!</h2><div>${NAMES[w]} wins Game ${g}.<br>The answer you needed was 你要估嘅係：</div>${bigP(R['sec'+w])}`,
+      [{t:'OK',cls:'ok'}]);
+  }
 }
 home();
 </script>
