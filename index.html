@@ -531,20 +531,21 @@ function home(){
   app.innerHTML=`<div class="home">
     <h1>🕵️ Guess Who</h1><div style="font-size:22px">估人物</div>
     <p class="muted">${POOL.length} famous people · ${BOARD_SIZE} per board</p>
-    <button class="btn big" id="b1">📱 1 Phone (pass & play)</button>
-    <button class="btn big" id="b2">📱📱 2 Phones (online)</button>
+    <button class="btn big" id="b1">📱 1 Phone 一部手機 (pass & play遞嚟玩)</button>
+    <button class="btn big" id="b2">📱📱 2 Phones 兩部手機 (online)</button>
     ${saved?'<button class="btn big alt" id="b3">▶️ Resume 1-phone match</button>':''}
     <button class="btn big ghost" id="b4">📖 Browse all ${POOL.length} people</button>
     <div class="rules"><b>How to play</b><br>
-    1. Choose 😇 Normal or 😈 Troll mode, and 1 out of 1 / 2 out of 3 / 3 out of 5 / 4 out of 7.<br>
-    2. Game 1: the app randomly picks who starts. After that, the winner of each game starts the next game.<br>
-    3. Each player secretly picks a person. Your board = your opponent's pick + ${BOARD_SIZE-1} others (female/male gap ≤ ${MAX_GAP}, at least ${MIN_SAME} look-alikes of the answer).<br>
-    4. On your turn choose ONE action:<br>
-    · ❓ <b>Ask</b>: ask ONE yes/no question, tap cards to eliminate, then tap ⏭ Pass.<br>
-    · 🎯 <b>Guess</b>: tap one card. Wrong → that person is crossed out and your turn ends. Correct → you win the game.<br>
-    5. ⚡ Quick filter: tap Dead / Alive / Female / Male to dim everyone who doesn't match.<br>
-    6. 😈 Troll mode: each game, one random player gets a secret cheat card. 🔒 Category Lock: both players must pick from one category. 🧩 Big Board: the opponent's board has ${BIG_SIZE} people and at least ${BIG_SAME} look-alikes. If it's not used, the game plays like Normal mode.<br>
-    7. 📱📱 2 Phones: one player taps Create room and shares the 5-letter code, the other taps Join. Ask and answer questions face-to-face or by call/chat.</div></div>`;
+    1. Choose 😇 Normal or 😈 Troll mode, and 1 out of 1 / 2 out of 3 / 3 out of 5 / 4 out of 7. | 揀 😇 正常模式定 😈 整蠱模式，係一鋪過/三盤兩勝/五盤三勝/七盤四勝。<br>
+    2. Game 1: the app randomly picks who starts. After that, the winner of each game starts the next game. | 第一場遊戲會隨機選擇邊個開始，之後每場都係贏家先手。<br>
+    3. Each player secretly picks a person. | 每名玩家揀一個想對手估嘅人。<br
+    4. On your turn choose ONE action | 每回合只能揀以下其中一個行動 :<br>
+    · ❓ <b>Ask</b>: ask ONE yes/no question, tap cards to eliminate, then tap ⏭ Pass. | ❓ <b>問問題</b>: 問一條是非題，選擇想排除嘅卡，然後撳 ⏭ Pass比對手。<br>
+    · 🎯 <b>Guess</b>: tap one card. Wrong → that person is crossed out and your turn ends. Correct → you win the game. ｜ 🎯 <b>估人</b>: 揀一張卡。錯嘅話果個人就會被排除然後回合完結；啱嘅遊戲直接勝出<br>
+    5. ⚡ Quick filter: tap Dead / Alive / Female / Male to dim everyone who doesn't match. ｜ ⚡ 快速清人： 撳已故/在世/女/男去快速排除所有唔符合條件嘅人。<br>
+    6. 😈 Troll mode: each game, one random player gets a secret cheat card. 🔒 Category Lock: both players must pick from one category. 🧩 Big Board: the opponent's board will go from 60 people to 90 people and more confusing option. If it's not used, the game plays like Normal mode.<br>
+    | 整蠱模式： 每場遊戲都有一名玩家獲得隨機一張出千卡。 🔒 種類鎖： 兩個玩家都只可以喺同一類別揀人。 🧩 卡池擴張: 對手嘅卡池會由60人變成90人兼且多咗同答案符合嘅混淆選擇。如果唔用出千卡，遊戲同正常模式無分別。<br>
+    7. 📱📱 2 Phones: one player taps Create room and shares the 5-letter code, the other taps Join. Ask and answer questions face-to-face or by call/chat. ｜ 📱📱 兩部手機： 由其中一個玩家開房並分享房間密碼，另一玩家輸入密碼入房，透過call/傾計去問問題同答問題。</div></div>`;
   $('b1').onclick=()=>setup(startMatch,home);
   $('b2').onclick=onlineMenu;
   $('b4').onclick=()=>picker({title:'All people',browse:true,back:home});
