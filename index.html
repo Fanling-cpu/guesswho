@@ -21,6 +21,7 @@ body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",Robot
 .btn.alt{background:#d48806}.btn.ghost{background:transparent;border:1px solid #556}
 .btn.warn{background:#a8071a}.btn.warn.on{background:#ff4d4f;box-shadow:0 0 0 3px #fff4}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.opts.five{grid-template-columns:repeat(5,1fr)}
 .btn.opt.on{background:#1677ff;box-shadow:0 0 0 2px #fff6}
 .btn.opt .sub{color:#dde}
 .mbtns .btn.full{flex:1 1 100%}
@@ -62,6 +63,9 @@ input{width:100%;padding:10px;border-radius:10px;border:0;font-size:16px;margin-
 .stat{font-size:13px;color:#ccd;margin-bottom:6px}
 .score{font-size:16px;text-align:center;margin:4px 0 6px}
 .score b{color:#ffd666;font-size:20px}
+.score .pl{display:inline-block;margin:0 6px;white-space:nowrap}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.sgrid .lbl{font-size:12px;color:#ccd;margin-bottom:3px}
 .code{font-size:44px;letter-spacing:8px;font-weight:bold;background:#262a3d;border-radius:12px;padding:14px;margin:10px 0;color:#ffd666;font-family:monospace}
 .codein{text-align:center;font-size:28px;letter-spacing:6px;text-transform:uppercase;font-family:monospace}
 </style>
@@ -414,25 +418,32 @@ function makeLockedBoard(target,seed,size,minSame,lock){
   }
   return shuffle(out,r);
 }
+
 /* ---------- Shared UI ---------- */
 let S=null;     // 1-phone match
-let O=null;     // 2-phone online connection
-const NAMES=['Player 1','Player 2'];
+let O=null;     // online connection
+const MAX_PLAYERS=6;
+const NAMES=Array.from({length:MAX_PLAYERS},(_,i)=>'Player '+(i+1));
+const tgt=(i,n)=>(i+1)%n;          // whose secret player i must guess
+const guesser=(i,n)=>(i-1+n)%n;    // who must guess player i's secret
 const nm=i=>NAMES[i]+(O&&O.me===i?' (You 你)':'');
-const scoreHTML=(R=S)=>`<div class="score">${nm(0)} <b>${R.score[0]}</b> – <b>${R.score[1]}</b> ${nm(1)}<div class="sub">Game ${R.gameNo} 第 ${R.gameNo} 局 · ${R.troll?'😈 Troll 整蠱':'😇 Normal 正常'} · ${R.need} out of ${R.bestOf} (先贏 ${R.need} 局勝)</div></div>`;
-function matchState(troll,bo){return {v:3,troll,bestOf:bo,need:(bo+1)/2,score:[0,0],gameNo:0,starter:Math.floor(Math.random()*2),history:[],lastW:null}}
+const askedLine=arr=>arr.map((a,i)=>`${NAMES[i]} <b>${a}</b>`).join(' · ');
+const scoreHTML=(R=S)=>`<div class="score">${R.score.map((s,i)=>`<span class="pl">${nm(i)} <b>${s}</b></span>`).join('')}<div class="sub">${R.n} players ${R.n} 人 · Game ${R.gameNo} 第 ${R.gameNo} 局 · ${R.troll?'😈 Troll 整蠱':'😇 Normal 正常'} · First to ${R.need} win${R.need===1?'':'s'} (先贏 ${R.need} 局)</div></div>`;
+function matchState(troll,bo,n){return {v:4,n,troll,bestOf:bo,need:(bo+1)/2,score:Array(n).fill(0),gameNo:0,starter:Math.floor(Math.random()*n),history:[],lastW:null}}
+const chainHTML=n=>`<div class="muted" style="font-size:13px">🔁 ${Array.from({length:n},(_,i)=>`${NAMES[i]} guesses 估 ${NAMES[tgt(i,n)]}`).join('<br>')}</div>`;
+const secretsHTML=secs=>`<div class="sgrid">${secs.map((id,i)=>`<div><div class="lbl">${nm(i)}</div>${id===null?'':cardHTML(POOL[id])}</div>`).join('')}</div>`;
 function introHTML(R){
   const why=R.gameNo===1?'🎲 Random draw 隨機抽中':'🏅 Won the last game 上局勝出';
-  const decider=R.bestOf>1&&R.score[0]===R.need-1&&R.score[1]===R.need-1;
-  const mp=R.bestOf>1&&!decider&&R.score.some(x=>x===R.need-1);
+  const mp=R.bestOf>1?R.score.map((x,i)=>x===R.need-1?i:-1).filter(i=>i>=0):[];
+  const decider=mp.length===R.n;
   return `<h2>Game ${R.gameNo} 第 ${R.gameNo} 局</h2>${scoreHTML(R)}
-    ${decider?'<p style="color:#ff7875;font-weight:bold">🔥 Deciding game 決勝局！</p>':mp?'<p style="color:#ffd666;font-weight:bold">⚠️ Match point 賽點！</p>':''}
-    <p><b>${nm(R.starter)}</b> starts first 先手開始<br><span class="muted">${why}</span></p>`;
+    ${decider?'<p style="color:#ff7875;font-weight:bold">🔥 Deciding game 決勝局！</p>':mp.length?`<p style="color:#ffd666;font-weight:bold">⚠️ Match point 賽點！ ${mp.map(i=>NAMES[i]).join(', ')}</p>`:''}
+    <p><b>${nm(R.starter)}</b> starts first 先手開始<br><span class="muted">${why}</span></p>${chainHTML(R.n)}`;
 }
 function betweenHTML(R){
-  const w=R.lastW,l=1-w;
+  const w=R.lastW;
   return `<div class="cover"><div class="emoji">🏅</div><h2>${nm(w)} wins Game ${R.gameNo}!<br>贏咗第 ${R.gameNo} 局！</h2>${scoreHTML(R)}
-    <p class="muted">${NAMES[w]} needs ${R.need-R.score[w]} more win${R.need-R.score[w]===1?'':'s'} (仲差 ${R.need-R.score[w]} 局) · ${NAMES[l]} needs ${R.need-R.score[l]} more win${R.need-R.score[l]===1?'':'s'} (仲差 ${R.need-R.score[l]} 局)</p>
+    <p class="muted">${R.score.map((s,i)=>`${NAMES[i]} needs ${R.need-s} more win${R.need-s===1?'':'s'} (仲差 ${R.need-s} 局)`).join('<br>')}</p>
     <p><b>${nm(w)}</b> starts Game ${R.gameNo+1} (下局先手).</p>
     <button class="btn big ok" id="go" style="max-width:300px">Next game 下一局 ▶</button>
     <button class="btn ghost" id="hm">☰ Menu 選單</button></div>`;
@@ -448,35 +459,37 @@ function championScreen(R,rematch,menu){
     <button class="btn ghost" id="hm">☰ Menu 選單</button></div>`;
   $('rm').onclick=rematch;$('hm').onclick=menu;
 }
-const trolledLock=(holder,cat)=>`<h2>😈 Trolled! 被整蠱！</h2><div><b>${holder}</b> used 🔒 Category Lock.<br>對手用咗「鎖定類別」！</div><div style="margin-top:8px">You can only pick from 你只可以揀：<br><b>${CATS[cat]}</b></div>`;
-const trolledBig=holder=>`<h2>😈 Trolled! 被整蠱！</h2><div><b>${holder}</b> used 🧩 Big Board.<br>對手用咗「大棋盤」！</div><div style="margin-top:8px">Your board has <b>${BIG_SIZE}</b> people and at least <b>${BIG_SAME}</b> look-alikes of the answer.<br>你嘅棋盤變成 <b>${BIG_SIZE}</b> 人，而且最少有 <b>${BIG_SAME}</b> 個同答案特徵相似嘅人！</div>`;
-const chooseModal=(title,ask,gs)=>modal(`<h2>${title}</h2><div class="muted">Choose ONE action 揀一個行動：<br>❓ Ask ONE yes/no question (問一條是非題), or 🎯 make ONE guess (直接估人).</div>`,[
+const trolledLock=(holder,cat)=>`<h2>😈 Trolled! 被整蠱！</h2><div><b>${holder}</b> used 🔒 Category Lock.<br>${holder} 用咗「鎖定類別」！</div><div style="margin-top:8px">Everyone can only pick from 所有人只可以揀：<br><b>${CATS[cat]}</b></div>`;
+const trolledBig=holder=>`<h2>😈 Trolled! 被整蠱！</h2><div><b>${holder}</b> used 🧩 Big Board.<br>${holder} 用咗「大棋盤」！</div><div style="margin-top:8px">Your board has <b>${BIG_SIZE}</b> people and at least <b>${BIG_SAME}</b> look-alikes of the answer.<br>你嘅棋盤變成 <b>${BIG_SIZE}</b> 人，而且最少有 <b>${BIG_SAME}</b> 個同答案特徵相似嘅人！</div>`;
+const chooseModal=(title,targetName,ask,gs)=>modal(`<h2>${title}</h2><div class="muted">Choose ONE action 揀一個行動：<br>❓ Ask <b>${targetName}</b> ONE yes/no question (問 ${targetName} 一條是非題), or 🎯 guess ${targetName}'s person (直接估 ${targetName} 嘅人物).</div>`,[
   {t:'❓ Ask 發問',cls:'alt',fn:ask},{t:'🎯 Guess 估人',cls:'warn',fn:gs}]);
-function cheatOffer(type,oppName,done){
+function cheatOffer(type,victimName,done){
   const chooseCat=()=>modal('<h3>Lock which category?<br>鎖定邊個類別？</h3>',[
     ...Object.keys(CATS).map(k=>({t:CATS[k],cls:'full',fn:()=>done(true,k)})),
     {t:'← Back 返回',cls:'ghost full',fn:offer}]);
   function offer(){
-    if(type===1)modal(`<h2>🃏 Cheat card! 出千卡！</h2><h3>🔒 Category Lock 鎖定類別</h3><div class="muted">Choose one category. Both you and ${oppName} can only pick your secret person from it.<br>揀一個類別，你同 ${oppName} 都只可以喺呢個類別入面揀神秘人物。</div>`,[
+    if(type===1)modal(`<h2>🃏 Cheat card! 出千卡！</h2><h3>🔒 Category Lock 鎖定類別</h3><div class="muted">Choose one category. Every player (including you) can only pick their secret person from it.<br>揀一個類別，所有玩家（包括你）都只可以喺呢個類別入面揀神秘人物。</div>`,[
       {t:"Don't use 唔用",fn:()=>done(false,null)},{t:'Use it 😈 用！',cls:'alt',fn:chooseCat}]);
-    else modal(`<h2>🃏 Cheat card! 出千卡！</h2><h3>🧩 Big Board 大棋盤</h3><div class="muted">${oppName}'s board will have <b>${BIG_SIZE}</b> people instead of ${BOARD_SIZE}, with at least <b>${BIG_SAME}</b> look-alikes of your secret (same category + gender + ethnicity + dead/alive).<br>${oppName} 嘅棋盤會由 ${BOARD_SIZE} 人變做 <b>${BIG_SIZE}</b> 人，兼且最少有 <b>${BIG_SAME}</b> 個同你個答案同類別、同性別、同種族、同生死狀態嘅人！</div>`,[
+    else modal(`<h2>🃏 Cheat card! 出千卡！</h2><h3>🧩 Big Board 大棋盤</h3><div class="muted">${victimName} (the player who guesses your secret) will get a board of <b>${BIG_SIZE}</b> people instead of ${BOARD_SIZE}, with at least <b>${BIG_SAME}</b> look-alikes of your secret (same category + gender + ethnicity + dead/alive).<br>${victimName}（負責估你嘅人物嘅玩家）嘅棋盤會由 ${BOARD_SIZE} 人變做 <b>${BIG_SIZE}</b> 人，兼且最少有 <b>${BIG_SAME}</b> 個同你個答案同類別、同性別、同種族、同生死狀態嘅人！</div>`,[
       {t:"Don't use 唔用",fn:()=>done(false,null)},{t:'Use it 😈 用！',cls:'alt',fn:()=>done(true,null)}]);
   }
   offer();
 }
 function setup(onStart,back){
-  let troll=false,bo=1;
+  let troll=false,bo=1,n=2;
   app.innerHTML=`<div class="home"><h2>Match setup 比賽設定</h2>
-    <h3>1. Mode 模式</h3>
+    <h3>1. Players 玩家人數</h3>
+    <div class="opts five" id="np">${[2,3,4,5,6].map(k=>`<button class="btn opt ${k===2?'on':''}" data-v="${k}">${k}<br><span class="sub">${k} 人</span></button>`).join('')}</div>
+    <h3>2. Mode 模式</h3>
     <div class="opts" id="md"><button class="btn opt on" data-v="0">😇 Normal<br><span class="sub">普通模式</span></button><button class="btn opt" data-v="1">😈 Troll<br><span class="sub">整蠱模式</span></button></div>
-    <h3>2. Series 賽制</h3>
-    <div class="opts" id="bo">${[1,3,5,7].map(n=>`<button class="btn opt ${n===1?'on':''}" data-v="${n}">${(n+1)/2} out of ${n}<br><span class="sub">${n===1?'一鋪過':`${n}盤${(n+1)/2}勝`} (先贏 ${(n+1)/2} 局)</span></button>`).join('')}</div>
+    <h3>3. Series 賽制</h3>
+    <div class="opts" id="bo">${[1,3,5,7].map(k=>`<button class="btn opt ${k===1?'on':''}" data-v="${k}">First to ${(k+1)/2} win${k===1?'':'s'}<br><span class="sub">先贏 ${(k+1)/2} 局</span></button>`).join('')}</div>
     <button class="btn big ok" id="go">Start 開始 ▶</button>
     <button class="btn ghost" id="hm">← Back 返回</button></div>`;
   const opt=(box,fn)=>$(box).querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
     $(box).querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');fn(+b.dataset.v);});
-  opt('md',v=>troll=!!v);opt('bo',v=>bo=v);
-  $('go').onclick=()=>onStart(troll,bo);
+  opt('np',v=>n=v);opt('md',v=>troll=!!v);opt('bo',v=>bo=v);
+  $('go').onclick=()=>onStart(troll,bo,n);
   $('hm').onclick=back;
 }
 function picker({title,sub='',onPick,browse=false,back,lock=null}){
@@ -502,7 +515,7 @@ function picker({title,sub='',onPick,browse=false,back,lock=null}){
   $('rnd').onclick=()=>{const L=lock?POOL.filter(p=>p.cat===lock):POOL;onPick(L[Math.floor(Math.random()*L.length)].id)};
 }
 function revealPick(id,next){
-  modal(`<div>Your secret person 你揀咗：</div>${bigP(id)}<div class="muted" style="font-size:13px">Remember it! Answer your opponent's questions honestly.<br>記住佢呀！要誠實回答對手嘅問題。</div>`,[{t:'Got it 收到 👍',cls:'ok',fn:next}]);
+  modal(`<div>Your secret person 你揀咗：</div>${bigP(id)}<div class="muted" style="font-size:13px">Remember it! Answer questions honestly.<br>記住佢呀！要誠實回答問題。</div>`,[{t:'Got it 收到 👍',cls:'ok',fn:next}]);
 }
 function cover(text,next){
   app.innerHTML=`<div class="cover"><div class="emoji">🙈</div><h2>${text}</h2><button class="btn big" id="go" style="max-width:300px">I'm ready 我準備好</button><button class="btn ghost" id="hm">← Menu 選單</button></div>`;
@@ -510,20 +523,21 @@ function cover(text,next){
 }
 
 /* Board screen used by both modes.
-   mode: 'none' (choosing) | 'ask' | 'guess' | 'done' (wrong guess, 1 phone) | 'view' (opponent's turn, 2 phones) */
+   mode: 'none' (choosing) | 'ask' | 'guess' | 'done' (wrong guess, 1 phone) | 'view' (someone else's turn, online) */
 const QF=[['d','all','生死 All'],['d','dead','💀 Dead 已故'],['d','alive','🙂 Alive 在世'],['g','all','性別 All'],['g','f','♀ Female 女'],['g','m','♂ Male 男']];
 function boardScreen(o){
   const c=o.c,A=o.mode;
   const hit=p=>(c.qf.d==='all'||(c.qf.d==='dead')===p.d)&&(c.qf.g==='all'||c.qf.g===p.g);
   const left=()=>c.board.filter(id=>!c.elim.includes(id)&&hit(POOL[id])).length;
-  const hint=A==='ask'?'<div class="hint" style="color:#ffd666">❓ Ask ONE yes/no question, eliminate cards, then tap Pass<br>問一條是非題，撳走排除嘅卡，然後撳 Pass</div>'
+  const hint=A==='ask'?`<div class="hint" style="color:#ffd666">❓ Ask ${o.targetName} ONE yes/no question, eliminate cards, then tap Pass<br>問 ${o.targetName} 一條是非題，撳走排除嘅卡，然後撳 Pass</div>`
     :A==='guess'?'<div class="hint">🎯 Tap the person you think is the answer<br>撳你認為係答案嘅人物</div>'
     :A==='done'?'<div class="hint">❌ Wrong guess, your turn is over<br>估錯咗，你嘅回合完結</div>'
     :A==='view'?`<div class="hint" style="color:#91caff">${o.viewHint||''}</div>`:'';
   app.innerHTML=`<div class="top">
     ${o.score}
     <div class="stat"><b>${o.title}</b> · ${o.status}<br>
-      Questions asked 已問: <b>${o.asked}</b> <span class="muted">(${o.oppName}: ${o.oppAsked})</span> · Remaining 剩低: <b id="lf">${left()}</b> / ${c.board.length}</div>
+      🎯 Guessing 要估: <b>${o.targetName}</b>'s person 嘅人物 · Remaining 剩低: <b id="lf">${left()}</b> / ${c.board.length}<br>
+      <span class="muted">Questions asked 已問: ${o.askedLine}</span></div>
     <div class="row"><button class="btn sm" id="mn">☰ Menu 選單</button><button class="btn sm" id="sc">👀 My secret 我嘅謎底</button>${A==='ask'?'<button class="btn sm" id="rs">↺ Reset 重設</button>':''}</div>
     <div class="chips qf">${QF.map(([k,v,t],i)=>`${i===3?'<span class="sep"></span>':''}<span class="chip" data-k="${k}" data-v="${v}">${t}</span>`).join('')}</div>
     ${hint}
@@ -562,22 +576,22 @@ function home(){
   const saved=store.getItem(KEY);
   app.innerHTML=`<div class="home">
     <h1>🕵️ Guess Who</h1><div style="font-size:22px">估人物</div>
-    <p class="muted">${POOL.length} famous people 位名人 · ${BOARD_SIZE} per board 每局 ${BOARD_SIZE} 人</p>
+    <p class="muted">${POOL.length} famous people 位名人 · ${BOARD_SIZE} per board 每局 ${BOARD_SIZE} 人 · 2–${MAX_PLAYERS} players 人</p>
     <button class="btn big" id="b1">📱 1 Phone 一部手機 (pass & play 遞嚟玩)</button>
-    <button class="btn big" id="b2">📱📱 2 Phones 兩部手機 (online 連線玩)</button>
+    <button class="btn big" id="b2">📱📱 Online 連線玩 (1 phone each 每人一部手機)</button>
     ${saved?'<button class="btn big alt" id="b3">▶️ Resume 1-phone match 繼續單機比賽</button>':''}
     <button class="btn big ghost" id="b4">📖 Browse all ${POOL.length} people 瀏覽全部 ${POOL.length} 位人物</button>
     <div class="rules"><b>How to play 玩法說明</b><br>
-    1. Choose 😇 Normal or 😈 Troll mode, and 1 out of 1 / 2 out of 3 / 3 out of 5 / 4 out of 7. | 揀 😇 正常模式定 😈 整蠱模式，係一鋪過/三盤兩勝/五盤三勝/七盤四勝。<br>
-    2. Game 1: the app randomly picks who starts. After that, the winner of each game starts the next game. | 第一場遊戲會隨機選擇邊個開始，之後每場都係贏家先手。<br>
-    3. Each player secretly picks a person. | 每名玩家揀一個想對手估嘅人。<br>
+    1. Choose the number of players (2–${MAX_PLAYERS}), 😇 Normal or 😈 Troll mode, and how many wins are needed (first to 1 / 2 / 3 / 4). | 揀玩家人數 (2–${MAX_PLAYERS} 人)、😇 正常模式定 😈 整蠱模式，同埋要先贏幾多局 (1 / 2 / 3 / 4 局)。<br>
+    2. Game 1: the app randomly picks who starts. After that, the winner of each game starts the next game. Turns go in order: Player 1 → Player 2 → Player 3 → … | 第一場遊戲會隨機選擇邊個開始，之後每場都係贏家先手，然後按次序輪流：Player 1 → Player 2 → Player 3 → …<br>
+    3. Each player secretly picks a person. Each player guesses the NEXT player's person: Player 1 guesses Player 2, Player 2 guesses Player 3, and the last player guesses Player 1. | 每名玩家揀一個人物。每人要估下一位玩家揀嘅人物：Player 1 估 Player 2，Player 2 估 Player 3，最後一位估 Player 1。<br>
     4. On your turn choose ONE action | 每回合只能揀以下其中一個行動 :<br>
-    · ❓ <b>Ask</b>: ask ONE yes/no question, tap cards to eliminate, then tap ⏭ Pass. | ❓ <b>問問題</b>: 問一條是非題，選擇想排除嘅卡，然後撳 ⏭ Pass比對手。<br>
+    · ❓ <b>Ask</b>: ask the player whose person you are guessing ONE yes/no question, tap cards to eliminate, then tap ⏭ Pass. | ❓ <b>問問題</b>: 問你要估嘅嗰位玩家一條是非題，選擇想排除嘅卡，然後撳 ⏭ Pass 畀下一位。<br>
     · 🎯 <b>Guess</b>: tap one card. Wrong → that person is crossed out and your turn ends. Correct → you win the game. ｜ 🎯 <b>估人</b>: 揀一張卡。錯嘅話果個人就會被排除然後回合完結；啱嘅遊戲直接勝出<br>
     5. ⚡ Quick filter: tap Dead / Alive / Female / Male to dim everyone who doesn't match. ｜ ⚡ 快速清人： 撳已故/在世/女/男去快速排除所有唔符合條件嘅人。<br>
-    6. 😈 Troll mode: each game, one random player gets a secret cheat card. 🔒 Category Lock: both players must pick from one category. 🧩 Big Board: the opponent's board will go from 60 people to 90 people and more confusing option. If it's not used, the game plays like Normal mode.<br>
-    | 😈 整蠱模式： 每場遊戲都有一名玩家獲得隨機一張出千卡。 🔒 種類鎖： 兩個玩家都只可以喺同一類別揀人。 🧩 卡池擴張: 對手嘅卡池會由60人變成90人兼且多咗同答案符合嘅混淆選擇。如果唔用出千卡，遊戲同正常模式無分別。<br>
-    7. 📱📱 2 Phones: one player taps Create room and shares the 5-letter code, the other taps Join. Ask and answer questions face-to-face or by call/chat. ｜ 📱📱 兩部手機： 由其中一個玩家開房並分享房間密碼，另一玩家輸入密碼入房，透過call/傾計去問問題同答問題。</div></div>`;
+    6. 😈 Troll mode: each game, one random player gets a secret cheat card. 🔒 Category Lock: every player must pick from one category. 🧩 Big Board: the player who guesses your person gets a board of 90 people instead of 60, with more confusing options. If it's not used, the game plays like Normal mode.<br>
+    | 😈 整蠱模式： 每場遊戲都有一名玩家獲得隨機一張出千卡。 🔒 種類鎖： 所有玩家都只可以喺同一類別揀人。 🧩 卡池擴張: 負責估你嘅人物嘅玩家，卡池會由60人變成90人兼且多咗同答案符合嘅混淆選擇。如果唔用出千卡，遊戲同正常模式無分別。<br>
+    7. 📱📱 Online: one player taps Create room and shares the 5-letter code, every other player taps Join on their own phone. The game starts when everyone has joined. Ask and answer questions face-to-face or by call/chat. ｜ 📱📱 連線玩： 由其中一個玩家開房並分享房間密碼，其他玩家用自己部手機輸入密碼入房，全部人入齊就會開始，透過call/傾計去問問題同答問題。</div></div>`;
   $('b1').onclick=()=>setup(startMatch,home);
   $('b2').onclick=onlineMenu;
   $('b4').onclick=()=>picker({title:'All people 全部人物',browse:true,back:home});
@@ -587,89 +601,93 @@ function home(){
 /* =====================================================================
    1 PHONE (pass & play)
    ===================================================================== */
-const KEY='gw_match_v3';
+const KEY='gw_match_v4';
 const save=()=>{if(S)store.setItem(KEY,JSON.stringify(S))};
-const turnText=()=>`Game ${S.gameNo} 第 ${S.gameNo} 局 · <b>${NAMES[S.turn]}</b>'s turn 到你<br>Give the phone to <b>${NAMES[S.turn]}</b>.<br>請將電話交畀 <b>${NAMES[S.turn]}</b>，${NAMES[1-S.turn]} 唔好偷睇！`;
+const orderFrom=s=>Array.from({length:S.n},(_,k)=>(s+k)%S.n);
+const turnText=()=>{
+  const t=tgt(S.turn,S.n);
+  return `Game ${S.gameNo} 第 ${S.gameNo} 局 · <b>${NAMES[S.turn]}</b>'s turn 到你<br>Give the phone to <b>${NAMES[S.turn]}</b>.<br>請將電話交畀 <b>${NAMES[S.turn]}</b>，其他人唔好偷睇！<br><span class="muted" style="font-size:15px">${NAMES[S.turn]} guesses ${NAMES[t]}'s person · ${NAMES[t]} answers the questions<br>${NAMES[S.turn]} 估 ${NAMES[t]} 嘅人物，由 ${NAMES[t]} 回答問題</span>`;
+};
 function resume(){
-  if(!S||S.v!==3){store.removeItem(KEY);S=null;home();return}
+  if(!S||S.v!==4){store.removeItem(KEY);S=null;home();return}
   if(S.phase==='play'){
-    if(S.action==='done'){S.turn=1-S.turn;S.action=null;}
+    if(S.action==='done'){S.turn=(S.turn+1)%S.n;S.action=null;}
     save();cover(turnText(),game);
   }else if(S.phase==='over')betweenGames();
   else{S.gameNo--;newGame();}
 }
-function startMatch(troll,bo){S=matchState(troll,bo);newGame();}
+function startMatch(troll,bo,n){S=matchState(troll,bo,n);newGame();}
 function newGame(){
   S.gameNo++;S.phase='setup';S.turn=S.starter;S.action=null;
-  S.players=NAMES.map(n=>({name:n,secret:null,target:null,board:null,elim:[],wrong:[],qf:{d:'all',g:'all'},asked:0,big:false,bigSeen:false}));
-  S.cheat=S.troll?{p:Math.floor(Math.random()*2),type:1+Math.floor(Math.random()*2),used:false,cat:null}:null;
+  S.players=Array.from({length:S.n},(_,i)=>({name:NAMES[i],secret:null,target:null,board:null,elim:[],wrong:[],qf:{d:'all',g:'all'},asked:0,big:false,bigSeen:false}));
+  S.cheat=S.troll?{p:Math.floor(Math.random()*S.n),type:1+Math.floor(Math.random()*2),used:false,cat:null}:null;
   save();
   app.innerHTML=`<div class="cover"><div class="emoji">${S.troll?'😈':'🎮'}</div>${introHTML(S)}
     <button class="btn big" id="go" style="max-width:300px">Continue 繼續 ▶</button>
     <button class="btn ghost" id="hm">← Menu 選單</button></div>`;
-  $('go').onclick=S.troll?cheatStep:()=>pickStep([0,1],0);
+  $('go').onclick=S.troll?cheatStep:()=>pickStep(orderFrom(0),0);
   $('hm').onclick=home;
 }
 function cheatStep(){
-  const h=S.cheat.p,o=1-h;
-  cover(`Give the phone to <b>${NAMES[h]}</b>.<br>請將電話交畀 <b>${NAMES[h]}</b>，${NAMES[o]} 唔好偷睇！`,()=>{
+  const h=S.cheat.p;
+  cover(`Give the phone to <b>${NAMES[h]}</b>.<br>請將電話交畀 <b>${NAMES[h]}</b>，其他人唔好偷睇！`,()=>{
     app.innerHTML='<div class="cover"><div class="emoji">🃏</div></div>';
-    cheatOffer(S.cheat.type,NAMES[o],(used,cat)=>{S.cheat.used=used;S.cheat.cat=cat;save();pickStep([h,o],0);});
+    cheatOffer(S.cheat.type,NAMES[guesser(h,S.n)],(used,cat)=>{S.cheat.used=used;S.cheat.cat=cat;save();pickStep(orderFrom(h),0);});
   });
 }
 function pickStep(order,k){
-  if(k>=2){buildBoards();return}
-  const i=order[k],o=1-i;
+  if(k>=S.n){buildBoards();return}
+  const i=order[k],gs=guesser(i,S.n);
   const lock=S.cheat&&S.cheat.used&&S.cheat.type===1?S.cheat.cat:null;
   const start=()=>{
-    picker({title:`${NAMES[i]}: pick your secret person 揀神秘人物`,sub:lock?`🔒 Only 只限 ${CATS[lock]}`:`${NAMES[o]} will guess this (畀 ${NAMES[o]} 估)`,lock,back:home,onPick:id=>{
+    picker({title:`${NAMES[i]}: pick your secret person 揀神秘人物`,sub:lock?`🔒 Only 只限 ${CATS[lock]}`:`${NAMES[gs]} will guess this (畀 ${NAMES[gs]} 估)`,lock,back:home,onPick:id=>{
       S.players[i].secret=id;save();revealPick(id,()=>pickStep(order,k+1));}});
     if(lock&&i!==S.cheat.p)modal(trolledLock(NAMES[S.cheat.p],lock),[{t:'OK 知道',cls:'ok'}]);
   };
   if(k===0&&S.troll)start();
-  else cover(`Give the phone to <b>${NAMES[i]}</b>.<br>請將電話交畀 <b>${NAMES[i]}</b>，${NAMES[o]} 唔好偷睇！`,start);
+  else cover(`Give the phone to <b>${NAMES[i]}</b>.<br>請將電話交畀 <b>${NAMES[i]}</b>，其他人唔好偷睇！`,start);
 }
 function buildBoards(){
   const c=S.cheat,big=c&&c.used&&c.type===2,lock=c&&c.used&&c.type===1?c.cat:null;
   S.players.forEach((p,i)=>{
-    p.target=S.players[1-i].secret;
-    p.big=!!(big&&i!==c.p);
+    p.target=S.players[tgt(i,S.n)].secret;
+    p.big=!!(big&&i===guesser(c.p,S.n));
     p.board=makeBoard(p.target,Math.floor(Math.random()*99999),p.big?BIG_SIZE:BOARD_SIZE,p.big?BIG_SAME:MIN_SAME,lock);
   });
   S.phase='play';S.turn=S.starter;S.action=null;save();
   cover(turnText(),game);
 }
-function nextTurn(){S.turn=1-S.turn;S.action=null;save();cover(turnText(),game);}
+function nextTurn(){S.turn=(S.turn+1)%S.n;S.action=null;save();cover(turnText(),game);}
 function game(){
-  const c=S.players[S.turn],o=1-S.turn,A=S.action;
+  const n=S.n,c=S.players[S.turn],t=tgt(S.turn,n),nx=(S.turn+1)%n,A=S.action;
   if(!c.qf)c.qf={d:'all',g:'all'};
   if(!c.wrong)c.wrong=[];
   save();
   boardScreen({
     c,mode:A||'none',score:scoreHTML(),title:`${c.name}'s board 棋盤`,
     status:A==='ask'?'❓ Asking 發問中':A==='guess'?'🎯 Guessing 估緊':A==='done'?'⏹ Turn over 回合完':'✅ Your turn 到你',
-    asked:c.asked,oppName:NAMES[o],oppAsked:S.players[o].asked,secret:c.secret,
-    secretNote:`<div class="muted" style="font-size:13px">${NAMES[o]}, look away! 唔好偷睇！</div>`,
+    targetName:NAMES[t],askedLine:askedLine(S.players.map(p=>p.asked)),secret:c.secret,
+    secretNote:'<div class="muted" style="font-size:13px">Everyone else, look away! 其他人唔好偷睇！</div>',
     bar:A==='ask'?'<div class="bar"><button class="btn ok" id="ps">⏭ Done, Pass 問完 Pass</button></div>'
-      :A==='done'?`<div class="bar"><button class="btn ok" id="ho">⏭ Hand phone to 交電話畀 ${NAMES[o]}</button></div>`:'',
+      :A==='done'?`<div class="bar"><button class="btn ok" id="ho">⏭ Hand phone to 交電話畀 ${NAMES[nx]}</button></div>`:'',
     onChange:save,
     onMenu:()=>modal('<h3>Menu 選單</h3>',[{t:'Continue 繼續遊戲',cls:'ok'},{t:'Main menu 返回主頁',fn:home},{t:'End match 結束比賽',cls:'warn',fn:()=>{store.removeItem(KEY);S=null;home()}}]),
     onGuess:guess,
     wire:()=>{
-      if(A==='ask')$('ps').onclick=()=>modal(`<h3>Finished your question?<br>問完問題未？</h3><div class="muted">The turn goes to ${NAMES[o]}.<br>確定後會轉交回合畀 ${NAMES[o]}。</div>`,[{t:'Cancel 取消'},{t:'⏭ Pass 交畀對手',cls:'ok',fn:nextTurn}]);
+      if(A==='ask')$('ps').onclick=()=>modal(`<h3>Finished your question?<br>問完問題未？</h3><div class="muted">The turn goes to ${NAMES[nx]}.<br>確定後會轉交回合畀 ${NAMES[nx]}。</div>`,[{t:'Cancel 取消'},{t:'⏭ Pass 交畀下一位',cls:'ok',fn:nextTurn}]);
       if(A==='done')$('ho').onclick=nextTurn;
     }
   });
-  const choose=()=>chooseModal(`${c.name}'s turn 到你`,()=>{S.action='ask';c.asked++;game()},()=>{S.action='guess';game()});
-  if(c.big&&!c.bigSeen){c.bigSeen=true;save();modal(trolledBig(NAMES[o]),[{t:'OK 知道',cls:'ok',fn:A===null?choose:null}]);}
+  const choose=()=>chooseModal(`${c.name}'s turn 到你`,NAMES[t],()=>{S.action='ask';c.asked++;game()},()=>{S.action='guess';game()});
+  if(c.big&&!c.bigSeen){c.bigSeen=true;save();modal(trolledBig(NAMES[S.cheat.p]),[{t:'OK 知道',cls:'ok',fn:A===null?choose:null}]);}
   else if(A===null)choose();
 }
 function guess(id){
-  const c=S.players[S.turn];
+  const c=S.players[S.turn],nx=(S.turn+1)%S.n;
   if(id===c.target){endGame(id);return}
   c.wrong.push(id);if(!c.elim.includes(id))c.elim.push(id);
   S.action='done';game();
-  modal(`<h2>❌ Wrong! 估錯！</h2><div>It's not 唔係 ${POOL[id].en} ${POOL[id].zh}</div><div class="muted" style="font-size:13px;margin-top:6px">Your turn is over. The turn passes to ${NAMES[1-S.turn]}.<br>你嘅回合完結，而家輪到 ${NAMES[1-S.turn]}。</div>`,[{t:'Back to my board 返回棋盤',cls:'ok'}]);
+  modal(`<h2>❌ Wrong! 估錯！</h2><div>It's not 唔係 ${POOL[id].en} ${POOL[id].zh}</div><div class="muted" style="font-size:13px;margin-top:6px">Your turn is over. The turn passes to ${NAMES[nx]}.<br>你嘅回合完結，而家輪到 ${NAMES[nx]}。</div>`,[{t:'Back to my board 返回棋盤',cls:'ok'}]);
 }
 function endGame(id){
   const w=S.turn;
@@ -677,11 +695,10 @@ function endGame(id){
   S.history.push({g:S.gameNo,w,q:S.players[w].asked});
   save();
   app.innerHTML='<div class="cover"><div class="emoji">🎉</div></div>';
-  modal(`<h2>🎉 Correct! 估中咗！</h2><div><b>${NAMES[w]}</b> wins Game ${S.gameNo}! 贏咗第 ${S.gameNo} 局！</div>${bigP(id)}<div class="muted">Questions asked 共問問題: ${S.players[w].asked} 條</div>`,[{t:'Next 繼續 ▶',cls:'ok',fn:loserReveal}]);
+  modal(`<h2>🎉 Correct! 估中咗！</h2><div><b>${NAMES[w]}</b> wins Game ${S.gameNo}! 贏咗第 ${S.gameNo} 局！</div>${bigP(id)}<div class="muted">Questions asked 共問問題: ${S.players[w].asked} 條</div>`,[{t:'Next 繼續 ▶',cls:'ok',fn:revealAll}]);
 }
-function loserReveal(){
-  const l=1-S.lastW;
-  modal(`<h3>${NAMES[l]}, the answer was<br>你要估嘅謎底其實係：</h3>${bigP(S.players[l].target)}`,[{t:'Continue 繼續 ▶',cls:'ok',fn:betweenGames}]);
+function revealAll(){
+  modal(`<h3>Everyone's secret person<br>全部玩家嘅謎底</h3>${secretsHTML(S.players.map(p=>p.secret))}`,[{t:'Continue 繼續 ▶',cls:'ok',fn:betweenGames}]);
 }
 function betweenGames(){
   if(S.score[S.lastW]>=S.need){champion();return}
@@ -689,13 +706,13 @@ function betweenGames(){
   $('go').onclick=newGame;$('hm').onclick=home;
 }
 function champion(){
-  const troll=S.troll,bo=S.bestOf;
+  const troll=S.troll,bo=S.bestOf,n=S.n;
   store.removeItem(KEY);
-  championScreen(S,()=>startMatch(troll,bo),home);
+  championScreen(S,()=>startMatch(troll,bo,n),home);
 }
 
 /* =====================================================================
-   2 PHONES (Firebase Realtime Database)
+   ONLINE (Firebase Realtime Database) — 2 to 6 phones
    ===================================================================== */
 const OKEY='gw_online_v1';
 let DB=null;
@@ -706,18 +723,21 @@ function db(){
   return DB;
 }
 function norm(R){
-  R.score=[(R.score&&R.score[0])||0,(R.score&&R.score[1])||0];
+  const n=R.n=R.n||2;
+  R.score=Array.from({length:n},(_,i)=>(R.score&&R.score[i])||0);
   R.history=R.history?Object.values(R.history):[];
-  ['sec0','sec1','lastW','ev','cheat','action','turn'].forEach(k=>{if(R[k]===undefined)R[k]=null});
+  ['lastW','ev','cheat','action','turn'].forEach(k=>{if(R[k]===undefined)R[k]=null});
+  for(let i=0;i<n;i++){if(R['sec'+i]===undefined)R['sec'+i]=null;R['a'+i]=R['a'+i]||0;}
   if(R.cheat&&R.cheat.cat===undefined)R.cheat.cat=null;
-  R.a0=R.a0||0;R.a1=R.a1||0;R.match=R.match||1;
+  R.joined=typeof R.joined==='boolean'?(R.joined?1:0):(R.joined||0);
+  R.match=R.match||1;
   return R;
 }
+const secsOf=R=>Array.from({length:R.n},(_,i)=>R['sec'+i]);
 function onNewGame(R){
-  R.gameNo++;R.phase=R.troll?'cheat':'pick';R.turn=R.starter;R.action=null;
-  R.sec0=null;R.sec1=null;R.a0=0;R.a1=0;R.ev=null;
-  R.s0=Math.floor(Math.random()*99999);R.s1=Math.floor(Math.random()*99999);
-  R.cheat=R.troll?{p:Math.floor(Math.random()*2),type:1+Math.floor(Math.random()*2),used:false,cat:null}:null;
+  R.gameNo++;R.phase=R.troll?'cheat':'pick';R.turn=R.starter;R.action=null;R.ev=null;
+  for(let i=0;i<R.n;i++){R['sec'+i]=null;R['a'+i]=0;R['s'+i]=Math.floor(Math.random()*99999);}
+  R.cheat=R.troll?{p:Math.floor(Math.random()*R.n),type:1+Math.floor(Math.random()*2),used:false,cat:null}:null;
 }
 const errModal=e=>modal(`<h3>⚠️ Connection error 連線錯誤</h3><div class="muted">${(e&&e.message)||e}</div>`,[{t:'OK 確定'}]);
 function tx(fn){
@@ -727,7 +747,7 @@ function tx(fn){
 function onlineMenu(){
   if(!db()){modal('<h3>⚠️ Firebase not set up 尚未設定 Firebase</h3><div class="muted">Paste your firebaseConfig into index.html first (see instructions).<br>請先喺 index.html 貼上你嘅 firebaseConfig。</div>',[{t:'OK 確定'}]);return}
   let sv=null;try{sv=JSON.parse(store.getItem(OKEY)||'null')}catch(e){}
-  app.innerHTML=`<div class="home"><h2>📱📱 2 Phones 兩部手機 (online)</h2>
+  app.innerHTML=`<div class="home"><h2>📱📱 Online 連線玩 (2–${MAX_PLAYERS} phones 部手機)</h2>
     <button class="btn big ok" id="cr">➕ Create room 開房</button>
     <h3 style="margin-top:24px">Join room 入房</h3>
     <input id="ci" class="codein" maxlength="5" placeholder="XXXXX" autocapitalize="characters" autocomplete="off">
@@ -739,11 +759,11 @@ function onlineMenu(){
   if(sv)$('rj').onclick=()=>connect(sv.room,sv.me);
   $('hm').onclick=home;
 }
-async function createRoom(troll,bo){
+async function createRoom(troll,bo,n){
   app.innerHTML='<div class="cover"><div class="emoji">📡</div><h2>Creating room…<br>開緊房…</h2></div>';
   for(let t=0;t<10;t++){
     let code='';for(let i=0;i<5;i++)code+=ALPHA[Math.floor(Math.random()*ALPHA.length)];
-    const R=Object.assign(matchState(troll,bo),{phase:'lobby',joined:false,created:Date.now(),match:1});
+    const R=Object.assign(matchState(troll,bo,n),{phase:'lobby',joined:0,created:Date.now(),match:1});
     try{
       const res=await db().ref('rooms/'+code).transaction(cur=>cur===null?R:undefined);
       if(res.committed){connect(code,0);return}
@@ -756,14 +776,17 @@ async function joinRoom(raw){
   if(code.length!==5){modal('<h3>❌ Please enter the 5-letter code<br>請輸入 5 位數房間密碼</h3>',[{t:'OK 確定'}]);return}
   let sv=null;try{sv=JSON.parse(store.getItem(OKEY)||'null')}catch(e){}
   if(sv&&sv.room===code){connect(code,sv.me);return}
-  let full=false;
+  let full=false,seat=null;
   try{
     const res=await db().ref('rooms/'+code).transaction(cur=>{
       if(cur===null)return null;
-      if(cur.joined){full=true;return}
-      full=false;const X=norm(cur);X.joined=true;onNewGame(X);return X;
+      const X=norm(cur);
+      if(X.joined>=X.n-1){full=true;return}
+      full=false;X.joined++;seat=X.joined;
+      if(X.joined>=X.n-1)onNewGame(X);
+      return X;
     });
-    if(res.committed&&res.snapshot.exists()){connect(code,1);return}
+    if(res.committed&&res.snapshot.exists()&&seat!==null){connect(code,seat);return}
     modal(full?'<h3>❌ Room is full 房間已滿</h3>':'<h3>❌ Room not found 搵唔到房間</h3><div class="muted">Please check the code. 請檢查房間密碼係咪啱。</div>',[{t:'OK 確定'}]);
   }catch(e){errModal(e)}
 }
@@ -791,7 +814,7 @@ function connect(code,me){
 function viewKey(){
   const R=O.S,me=O.me,k=[R.match,R.phase,R.gameNo];
   if(R.phase==='lobby')k.push(R.joined);
-  if(R.phase==='pick')k.push(R['sec'+me]!==null);
+  if(R.phase==='pick')k.push(R['sec'+me]!==null,secsOf(R).filter(x=>x!==null).length);
   if(R.phase==='play')k.push(R.turn,R.action,R.ev?R.ev.n:0);
   if(R.phase==='over')k.push(R.score.join('-'));
   return k.join('|');
@@ -813,7 +836,7 @@ function onlineMenuModal(){
   modal(`<h3>Menu 選單</h3><div class="muted">Room 房間 ${O.room} · You are 你係 ${NAMES[O.me]}</div>`,[
     {t:'Continue 繼續遊戲',cls:'ok full'},
     {t:'Leave (rejoin later) 暫時離開',cls:'full',fn:leaveOnline},
-    {t:'End match for both 結束比賽',cls:'warn full',fn:()=>modal('<h3>End the match for both players?<br>確定要為雙方結束成場比賽？</h3>',[{t:'Cancel 取消'},{t:'End 確定結束',cls:'warn',fn:endRoom}])}]);
+    {t:'End match for everyone 為所有人結束比賽',cls:'warn full',fn:()=>modal('<h3>End the match for all players?<br>確定要為所有玩家結束成場比賽？</h3>',[{t:'Cancel 取消'},{t:'End 確定結束',cls:'warn',fn:endRoom}])}]);
 }
 function waitScreen(emoji,text,extra=''){
   app.innerHTML=`<div class="cover"><div class="emoji">${emoji}</div><h2>${text}</h2>${O.S.phase==='lobby'?'':scoreHTML(O.S)}${extra}<p class="muted">Room 房間 ${O.room} · You are 你係 ${NAMES[O.me]}</p><button class="btn ghost" id="hm">☰ Menu 選單</button></div>`;
@@ -834,37 +857,40 @@ function renderOnline(){
   if(p==='over')return onOver();
 }
 function onLobby(){
-  const R=O.S;
+  const R=O.S,n=R.n;
+  const seats=Array.from({length:n},(_,i)=>`${i<=R.joined?'✅':'⏳'} ${nm(i)}`).join('<br>');
   app.innerHTML=`<div class="home"><h2>Room code 房間號碼</h2><div class="code">${O.room}</div>
-    <p class="muted">Ask your opponent to tap 📱📱 2 Phones → Join, then type this code.<br>叫對手撳「📱📱 兩部手機 → 入房」，再輸入上面嘅密碼。</p>
-    <p>${R.troll?'😈 Troll 整蠱':'😇 Normal 正常'} · ${R.need} out of ${R.bestOf} (先贏 ${R.need} 局勝)</p>
-    <p>⏳ Waiting for opponent… 等緊對手加入</p>
+    <p class="muted">Ask the other players to tap 📱📱 Online → Join, then type this code.<br>叫其他玩家撳「📱📱 連線玩 → 入房」，再輸入上面嘅密碼。</p>
+    <p>${n} players ${n} 人 · ${R.troll?'😈 Troll 整蠱':'😇 Normal 正常'} · First to ${R.need} win${R.need===1?'':'s'} (先贏 ${R.need} 局)</p>
+    <div class="rules" style="text-align:center">${seats}</div>
+    <p>⏳ Waiting for players… 等緊玩家加入 (${R.joined+1} / ${n})</p>
     <button class="btn ghost" id="hm">☰ Menu 選單</button></div>`;
   $('hm').onclick=onlineMenuModal;
 }
 function onCheat(){
   const R=O.S,me=O.me,c=R.cheat,g=R.gameNo,holder=c.p===me;
-  waitScreen(holder?'🃏':'⏳',holder?'You got a cheat card!<br>你抽到出千卡！':`Waiting for ${NAMES[c.p]}…<br>等緊對手決定…`);
+  waitScreen(holder?'🃏':'⏳',holder?'You got a cheat card!<br>你抽到出千卡！':`Waiting for ${NAMES[c.p]}…<br>等緊 ${NAMES[c.p]} 決定…`);
   withIntro(()=>{
-    if(holder)cheatOffer(c.type,NAMES[1-me],(used,cat)=>tx(X=>{
+    if(holder)cheatOffer(c.type,NAMES[guesser(me,R.n)],(used,cat)=>tx(X=>{
       if(X.phase!=='cheat'||X.gameNo!==g)return false;
       X.cheat.used=used;X.cheat.cat=cat;X.phase='pick';return true;}));
   });
 }
 function onPick(){
-  const R=O.S,me=O.me,op=1-me,g=R.gameNo;
+  const R=O.S,me=O.me,n=R.n,gs=guesser(me,n),g=R.gameNo;
   if(R['sec'+me]!==null){
-    waitScreen('⏳',`Waiting for ${NAMES[op]} to pick…<br>等緊對手揀人…`,`<div class="muted">Your secret 你揀咗：</div>${bigP(R['sec'+me])}`);
+    const secs=secsOf(R),done=secs.filter(x=>x!==null).length,waiting=secs.map((x,i)=>x===null?NAMES[i]:null).filter(Boolean);
+    waitScreen('⏳','Waiting for others to pick…<br>等緊其他人揀人…',`<p>Picked 已揀: <b>${done}</b> / ${n}<br><span class="muted">Waiting for 等緊: ${waiting.join(', ')}</span></p><div class="muted">Your secret 你揀咗：</div>${bigP(R['sec'+me])}`);
     return;
   }
   const lock=R.cheat&&R.cheat.used&&R.cheat.type===1?R.cheat.cat:null;
   waitScreen('🎮','Get ready 準備揀人');
   withIntro(()=>{
-    picker({title:'Pick your secret person 揀神秘人物',sub:lock?`🔒 Only 只限 ${CATS[lock]}`:`${NAMES[op]} will guess this (畀 ${NAMES[op]} 估)`,lock,back:onlineMenuModal,onPick:id=>{
+    picker({title:'Pick your secret person 揀神秘人物',sub:lock?`🔒 Only 只限 ${CATS[lock]}`:`${NAMES[gs]} will guess this (畀 ${NAMES[gs]} 估)`,lock,back:onlineMenuModal,onPick:id=>{
       revealPick(id,()=>tx(X=>{
         if(X.phase!=='pick'||X.gameNo!==g||X['sec'+me]!==null)return false;
         X['sec'+me]=id;
-        if(X['sec'+op]!==null){X.phase='play';X.turn=X.starter;X.action=null;}
+        if(secsOf(X).every(x=>x!==null)){X.phase='play';X.turn=X.starter;X.action=null;}
         return true;}));
     }});
     const L=loc();
@@ -872,61 +898,72 @@ function onPick(){
   });
 }
 function onPlay(){
-  const R=O.S,me=O.me,op=1-me,g=R.gameNo,L=loc();
-  const big=!!(R.cheat&&R.cheat.used&&R.cheat.type===2&&R.cheat.p!==me);
+  const R=O.S,me=O.me,n=R.n,t=tgt(me,n),myNext=(me+1)%n,g=R.gameNo,L=loc();
+  const big=!!(R.cheat&&R.cheat.used&&R.cheat.type===2&&guesser(R.cheat.p,n)===me);
   const lock=R.cheat&&R.cheat.used&&R.cheat.type===1?R.cheat.cat:null;
-  const c={board:makeBoard(R['sec'+op],R['s'+me],big?BIG_SIZE:BOARD_SIZE,big?BIG_SAME:MIN_SAME,lock),elim:L.elim,wrong:L.wrong,qf:L.qf};
+  const c={board:makeBoard(R['sec'+t],R['s'+me],big?BIG_SIZE:BOARD_SIZE,big?BIG_SAME:MIN_SAME,lock),elim:L.elim,wrong:L.wrong,qf:L.qf};
   const mine=R.turn===me,A=mine?(R.action||'none'):'view';
+  const cur=R.turn,ct=tgt(cur,n);
   const sync=()=>{L.elim=c.elim;L.wrong=c.wrong;L.qf=c.qf;saveLoc(L)};
   boardScreen({
     c,mode:A,score:scoreHTML(R),title:'Your board 你嘅棋盤',
-    status:mine?(R.action==='ask'?'❓ Asking 發問中':R.action==='guess'?'🎯 Guessing 估緊':'✅ Your turn 到你'):`⏳ ${NAMES[op]}'s turn 對手回合`,
-    viewHint:R.action==='ask'?`❓ ${NAMES[op]} is asking you a question. Answer honestly!<br>對手問緊你問題，請誠實回答！`
-      :R.action==='guess'?`🎯 ${NAMES[op]} is making a guess…<br>對手估緊人…`:`⏳ ${NAMES[op]} is choosing an action…<br>等緊對手揀行動…`,
-    asked:R['a'+me],oppName:NAMES[op],oppAsked:R['a'+op],secret:R['sec'+me],
+    status:mine?(R.action==='ask'?'❓ Asking 發問中':R.action==='guess'?'🎯 Guessing 估緊':'✅ Your turn 到你'):`⏳ ${NAMES[cur]}'s turn ${NAMES[cur]} 嘅回合`,
+    targetName:NAMES[t],
+    askedLine:askedLine(Array.from({length:n},(_,i)=>R['a'+i])),
+    viewHint:R.action==='ask'
+      ?(ct===me?`❓ ${NAMES[cur]} is asking YOU a question. Answer honestly!<br>${NAMES[cur]} 問緊你問題，請誠實回答！`
+               :`❓ ${NAMES[cur]} is asking ${NAMES[ct]} a question.<br>${NAMES[cur]} 問緊 ${NAMES[ct]} 問題。`)
+      :R.action==='guess'?`🎯 ${NAMES[cur]} is guessing ${NAMES[ct]}'s person…<br>${NAMES[cur]} 估緊 ${NAMES[ct]} 嘅人物…`
+      :`⏳ ${NAMES[cur]} is choosing an action…<br>等緊 ${NAMES[cur]} 揀行動…`,
+    secret:R['sec'+me],
     bar:A==='ask'?'<div class="bar"><button class="btn ok" id="ps">⏭ Done, Pass 問完 Pass</button></div>':'',
     onChange:sync,onMenu:onlineMenuModal,
     onGuess:id=>{
-      if(id===R['sec'+op]){
+      if(id===R['sec'+t]){
         tx(X=>{
           if(X.phase!=='play'||X.gameNo!==g||X.turn!==me)return false;
           X.score[me]++;X.starter=me;X.lastW=me;X.phase='over';X.action=null;
           X.history.push({g:X.gameNo,w:me,q:X['a'+me]});return true;});
       }else{
         c.wrong.push(id);if(!c.elim.includes(id))c.elim.push(id);sync();
-        O.after=()=>modal(`<h2>❌ Wrong! 估錯！</h2><div>It's not 唔係 ${POOL[id].en} ${POOL[id].zh}</div><div class="muted" style="font-size:13px;margin-top:6px">Your turn is over. The turn passes to ${NAMES[op]}.<br>你嘅回合完結，而家輪到 ${NAMES[op]}。</div>`,[{t:'OK 知道',cls:'ok'}]);
+        O.after=()=>modal(`<h2>❌ Wrong! 估錯！</h2><div>It's not 唔係 ${POOL[id].en} ${POOL[id].zh}</div><div class="muted" style="font-size:13px;margin-top:6px">Your turn is over. The turn passes to ${NAMES[myNext]}.<br>你嘅回合完結，而家輪到 ${NAMES[myNext]}。</div>`,[{t:'OK 知道',cls:'ok'}]);
         tx(X=>{
           if(X.phase!=='play'||X.gameNo!==g||X.turn!==me)return false;
-          X.turn=op;X.action=null;X.ev={t:'wrong',by:me,id,n:(X.ev?X.ev.n:0)+1};return true;});
+          X.turn=myNext;X.action=null;X.ev={t:'wrong',by:me,id,n:(X.ev?X.ev.n:0)+1};return true;});
       }
     },
     wire:()=>{
-      if(A==='ask')$('ps').onclick=()=>modal(`<h3>Finished your question?<br>問完問題未？</h3><div class="muted">The turn goes to ${NAMES[op]}.<br>確定後會轉交回合畀 ${NAMES[op]}。</div>`,[{t:'Cancel 取消'},{t:'⏭ Pass 交畀對手',cls:'ok',fn:()=>tx(X=>{
+      if(A==='ask')$('ps').onclick=()=>modal(`<h3>Finished your question?<br>問完問題未？</h3><div class="muted">The turn goes to ${NAMES[myNext]}.<br>確定後會轉交回合畀 ${NAMES[myNext]}。</div>`,[{t:'Cancel 取消'},{t:'⏭ Pass 交畀下一位',cls:'ok',fn:()=>tx(X=>{
         if(X.phase!=='play'||X.gameNo!==g||X.turn!==me||X.action!=='ask')return false;
-        X.turn=op;X.action=null;X.ev={t:'pass',by:me,n:(X.ev?X.ev.n:0)+1};return true;})}]);
+        X.turn=myNext;X.action=null;X.ev={t:'pass',by:me,n:(X.ev?X.ev.n:0)+1};return true;})}]);
     }
   });
   const steps=[];
-  if(big&&!L.bigSeen)steps.push(next=>{L.bigSeen=true;saveLoc(L);modal(trolledBig(NAMES[op]),[{t:'OK 知道',cls:'ok',fn:next}]);});
+  if(big&&!L.bigSeen)steps.push(next=>{L.bigSeen=true;saveLoc(L);modal(trolledBig(NAMES[R.cheat.p]),[{t:'OK 知道',cls:'ok',fn:next}]);});
   const ev=R.ev;
-  if(mine&&!R.action&&ev&&ev.by===op&&ev.n>O.shown)steps.push(next=>{
-    O.shown=ev.n;
-    modal(ev.t==='wrong'
-      ?`<h3>${NAMES[op]} guessed 對手估咗：</h3>${bigP(ev.id)}<div>❌ Wrong! 估錯！Your turn 到你！</div>`
-      :`<h3>${NAMES[op]} finished asking.<br>對手問完問題啦。</h3><div>✅ Your turn 到你！</div>`,[{t:'OK 開始',cls:'ok',fn:next}]);
-  });
-  if(mine&&!R.action)steps.push(()=>chooseModal('Your turn 到你',
+  if(ev&&ev.n>O.shown){
+    if(ev.by===me)O.shown=ev.n;
+    else steps.push(next=>{
+      const whose=NAMES[tgt(ev.by,n)];
+      const after=mine&&!R.action?'<div>✅ Your turn 到你！</div>':`<div class="muted">Now it's ${NAMES[R.turn]}'s turn 而家輪到 ${NAMES[R.turn]}</div>`;
+      modal((ev.t==='wrong'
+        ?`<h3>${NAMES[ev.by]} guessed ${whose}'s person:<br>${NAMES[ev.by]} 估 ${whose} 嘅人物：</h3>${bigP(ev.id)}<div>❌ Wrong! 估錯！</div>`
+        :`<h3>${NAMES[ev.by]} finished asking.<br>${NAMES[ev.by]} 問完問題啦。</h3>`)+after,
+        [{t:'OK',cls:'ok',fn:()=>{O.shown=Math.max(O.shown,ev.n);next();}}]);
+    });
+  }
+  if(mine&&!R.action)steps.push(()=>chooseModal('Your turn 到你',NAMES[t],
     ()=>tx(X=>{if(X.phase!=='play'||X.gameNo!==g||X.turn!==me||X.action)return false;X.action='ask';X['a'+me]++;return true;}),
     ()=>tx(X=>{if(X.phase!=='play'||X.gameNo!==g||X.turn!==me||X.action)return false;X.action='guess';return true;})));
   const run=i=>{if(i<steps.length)steps[i](()=>run(i+1))};
   run(0);
 }
 function onOver(){
-  const R=O.S,me=O.me,w=R.lastW,g=R.gameNo,m=R.match,L=loc();
+  const R=O.S,me=O.me,n=R.n,t=tgt(me,n),w=R.lastW,g=R.gameNo,m=R.match,L=loc();
   if(R.score[w]>=R.need){
     championScreen(R,()=>tx(X=>{
       if(X.phase!=='over'||X.match!==m)return false;
-      Object.assign(X,matchState(X.troll,X.bestOf));X.match=m+1;onNewGame(X);return true;}),onlineMenuModal);
+      Object.assign(X,matchState(X.troll,X.bestOf,X.n));X.match=m+1;onNewGame(X);return true;}),onlineMenuModal);
   }else{
     app.innerHTML=betweenHTML(R);
     $('go').onclick=()=>tx(X=>{
@@ -936,10 +973,13 @@ function onOver(){
   }
   if(!L.resSeen){
     L.resSeen=true;saveLoc(L);
-    modal(w===me
-      ?`<h2>🎉 Correct! 估中咗！</h2><div>You win Game ${g}! 你贏咗第 ${g} 局！</div>${bigP(R['sec'+(1-me)])}<div class="muted">Questions asked 共問問題: ${R['a'+me]} 條</div>`
-      :`<h2>😢 ${NAMES[w]} guessed correctly!<br>對手估中咗！</h2><div>${NAMES[w]} wins Game ${g}.<br>The answer you needed was 你要估嘅謎底其實係：</div>${bigP(R['sec'+w])}`,
+    const secs=secsOf(R);
+    modal((w===me
+      ?`<h2>🎉 Correct! 估中咗！</h2><div>You win Game ${g}! 你贏咗第 ${g} 局！</div>${bigP(R['sec'+t])}<div class="muted">Questions asked 共問問題: ${R['a'+me]} 條</div>`
+      :`<h2>😢 ${NAMES[w]} guessed correctly!<br>${NAMES[w]} 估中咗！</h2><div>${NAMES[w]} wins Game ${g}.<br>The answer you needed was 你要估嘅謎底其實係：</div>${bigP(R['sec'+t])}`)
+      +`<h3>Everyone's secret person<br>全部玩家嘅謎底</h3>${secretsHTML(secs)}`,
       [{t:'OK 確定',cls:'ok'}]);
+    loadImages(secs.filter(x=>x!==null).map(i=>POOL[i]));
   }
 }
 home();
