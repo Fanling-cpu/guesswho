@@ -88,8 +88,8 @@ const firebaseConfig = {
 /* ===================================================================== */
 
 const store=(()=>{try{const L=window.localStorage;L.setItem('__t','1');L.removeItem('__t');return L}catch(e){const m={};return{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
-const CATS={hk:'HK & Asia 港亞明星',west:'Western 西方明星',sport:'Sports 體育',pol:'Politics 政治',biz:'Business 企業家',sci:'Science 科學家',hist:'Others 其他'};
-// [English name, 中文名, gender f/m, Wikipedia title (if different)]
+const CATS={hk:'HK & Asia 港亞明星',west:'Western 西方明星',sport:'Sports 體育',pol:'Politics 政治',biz:'Business 企業家',sci:'Science 科學家',fic:'Fictional 虛構人物',hist:'Others 其他'};
+// [English name, 中文名, gender f/m, Wikipedia title or direct image URL (if different)]
 const RAW={
 hk:[
 ['Jackie Chan','成龍','m'],['Andy Lau','劉德華','m'],['Jacky Cheung','張學友','m'],['Leon Lai','黎明','m'],
@@ -114,6 +114,7 @@ hk:[
 ['Hayao Miyazaki','宮崎駿','m'],['Jungkook','田柾國','m','Jungkook'],['Jennie','Jennie','f','Jennie (singer)'],['Rosé','Rosé','f','Rosé (singer)'],
 ['Jisoo','Jisoo','f','Jisoo (singer)'],['G-Dragon','權志龍','m','G-Dragon'],['Tzuyu','周子瑜','f','Tzuyu'],['Taeyeon','金太妍','f','Taeyeon'],
 ['Wonyoung','張員瑛','f','Jang Won-young'],['Hebe Tien','田馥甄','f'],['IU','IU','f','IU (singer)'],['Song Hye-kyo','宋慧喬','f'],
+['Ray Quan','Ray (rayasianboy)','m','Rayasianboy'],
 ],
 west:[
 ['Tom Cruise','湯告魯斯','m'],['Robert Downey Jr.','羅拔唐尼','m'],['Angelina Jolie','安祖蓮娜祖莉','f'],['Brad Pitt','畢彼特','m'],
@@ -133,7 +134,8 @@ west:[
 ['Ryan Reynolds','賴恩雷諾士','m'],['Dua Lipa','杜娃黎波','f'],['Sadie Sink','莎蒂辛克','f'],['Millie Bobby Brown','米莉芭比布朗','f'],['The Weeknd','威肯','m'],
 ['Jennifer Lawrence','珍妮花羅倫絲','f'],['Matt Damon','麥迪文','m'],['Christian Bale','基斯頓比爾','m'],['Chris Evans','基斯伊雲斯','m'],['Benedict Cumberbatch','班尼狄甘巴貝治','m'],
 ['Harrison Ford','夏里遜福','m'],['Samuel L. Jackson','森姆積遜','m'],['Cillian Murphy','施利安梅菲','m'],['Timothée Chalamet','添麥菲查洛美','m'],['Zendaya','千黛雅','f'],
-['Natalie Portman','妮坦莉寶雯','f'],['Kurt Cobain','科特柯本','m'],['Bob Dylan','卜戴倫','m'],['David Bowie','大衛寶兒','m'],['Post Malone','波茲馬龍','m'],['Sabrina Carpenter','莎賓娜卡本特','f']
+['Natalie Portman','妮坦莉寶雯','f'],['Kurt Cobain','科特柯本','m'],['Bob Dylan','卜戴倫','m'],['David Bowie','大衛寶兒','m'],['Post Malone','波茲馬龍','m'],['Sabrina Carpenter','莎賓娜卡本特','f'],
+['IShowSpeed','甲亢哥','m','IShowSpeed']
 ],
 sport:[
 ['Lionel Messi','美斯','m'],['Cristiano Ronaldo','C朗','m'],['Neymar','尼馬','m'],['Michael Jordan','米高佐敦','m'],
@@ -197,6 +199,64 @@ sci:[
 ['Wang Yaping','王亞平','f'],['J. Robert Oppenheimer','奧本海默','m'],['Erwin Schrödinger','薛丁格','m'],['Archimedes','阿基米德','m'],
 ['Pythagoras','畢達哥拉斯','m']
 ],
+fic:[
+// Anime: Dragon Ball
+['Goku','孫悟空 (龍珠)','m','https://s4.anilist.co/file/anilistcdn/character/large/246-wsRRr6z1kii8.png'],
+['Vegeta','比達','m','https://s4.anilist.co/file/anilistcdn/character/large/b913-NIFkKazWM8VO.png'],
+['Gohan','孫悟飯','m','https://s4.anilist.co/file/anilistcdn/character/large/b2093-kdFZhqcNSsqW.png'],
+['Piccolo','笛子魔童','m','https://s4.anilist.co/file/anilistcdn/character/large/b914-KuS8AWjqBrqa.jpg'],
+['Frieza','菲利','m','https://s4.anilist.co/file/anilistcdn/character/large/b3694-bDfOdSSdFfPv.png'],
+// Anime: One Piece
+['Monkey D. Luffy','路飛','m','https://s4.anilist.co/file/anilistcdn/character/large/b40-MNypXsxSRb1R.png'],
+['Roronoa Zoro','卓洛','m','https://s4.anilist.co/file/anilistcdn/character/large/b62-S7oAeA9WInjV.png'],
+['Nami','奈美','f','https://s4.anilist.co/file/anilistcdn/character/large/b723-vp5hPptgnNEC.png'],
+['Sanji','山治','m','https://s4.anilist.co/file/anilistcdn/character/large/b305-6lisPmHtCnLT.png'],
+['Tony Tony Chopper','索柏','m','https://s4.anilist.co/file/anilistcdn/character/large/b309-H64NhbJ2ywIQ.jpg'],
+// Anime: Naruto
+['Naruto Uzumaki','漩渦鳴人','m','https://s4.anilist.co/file/anilistcdn/character/large/b17-phjcWCkRuIhu.png'],
+['Sasuke Uchiha','宇智波佐助','m','https://s4.anilist.co/file/anilistcdn/character/large/b13-SISLEw1oAD7a.png'],
+['Sakura Haruno','春野櫻','f','https://s4.anilist.co/file/anilistcdn/character/large/b145-IorfpI8arxeX.png'],
+['Kakashi Hatake','旗木卡卡西','m','https://s4.anilist.co/file/anilistcdn/character/large/b85-mkVBh2yjxjmx.png'],
+['Itachi Uchiha','宇智波鼬','m','https://s4.anilist.co/file/anilistcdn/character/large/b14-9Kb1E5oel1ke.png'],
+// Anime: Demon Slayer
+['Tanjiro Kamado','竈門炭治郎','m','https://s4.anilist.co/file/anilistcdn/character/large/b126071-BTNEc1nRIv68.png'],
+['Nezuko Kamado','竈門禰豆子','f','https://s4.anilist.co/file/anilistcdn/character/large/b127518-NRlq1CQ1v1ro.png'],
+['Zenitsu Agatsuma','我妻善逸','m','https://s4.anilist.co/file/anilistcdn/character/large/b129131-FZrQ7lSlxmEr.png'],
+['Inosuke Hashibira','嘴平伊之助','m','https://s4.anilist.co/file/anilistcdn/character/large/n129130-SJC0Kn1DU39E.jpg'],
+['Kyojuro Rengoku','煉獄杏壽郎','m','https://s4.anilist.co/file/anilistcdn/character/large/b129133-VlTPowwt68rJ.png'],
+// Anime: Attack on Titan
+['Eren Yeager','艾倫耶格爾','m','https://s4.anilist.co/file/anilistcdn/character/large/b40882-dsj7IP943WFF.jpg'],
+['Mikasa Ackerman','米卡莎','f','https://s4.anilist.co/file/anilistcdn/character/large/b40881-F3gr1PkreDvj.png'],
+['Levi Ackerman','里維兵長','m','https://s4.anilist.co/file/anilistcdn/character/large/b45627-CR68RyZmddGG.png'],
+['Armin Arlert','阿爾敏','m','https://s4.anilist.co/file/anilistcdn/character/large/b46494-g7xYYuBtYPnO.png'],
+['Erwin Smith','艾爾文團長','m','https://s4.anilist.co/file/anilistcdn/character/large/b46496-Mu86MENd5wNB.png'],
+// Anime: Jujutsu Kaisen
+['Satoru Gojo','五條悟','m','https://s4.anilist.co/file/anilistcdn/character/large/b127691-9zqh1xpIubn7.png'],
+['Yuji Itadori','虎杖悠仁','m','https://s4.anilist.co/file/anilistcdn/character/large/b127212-FVm2tD0erQ5B.png'],
+['Megumi Fushiguro','伏黑惠','m','https://s4.anilist.co/file/anilistcdn/character/large/b126635-L0y3I92JSUkN.png'],
+['Nobara Kugisaki','釘崎野薔薇','f','https://s4.anilist.co/file/anilistcdn/character/large/b133700-f6sOO3TcgLV6.png'],
+['Ryomen Sukuna','兩面宿儺','m','https://s4.anilist.co/file/anilistcdn/character/large/b133701-rCQuDpHr3UZL.png'],
+// MCU
+['Iron Man','鐵甲奇俠','m','Tony Stark (Marvel Cinematic Universe)'],['Captain America','美國隊長','m','Steve Rogers (Marvel Cinematic Universe)'],['Thor','雷神','m','Thor (Marvel Cinematic Universe)'],['Hulk','變形俠醫','m','Bruce Banner (Marvel Cinematic Universe)'],
+['Black Widow','黑寡婦','f','Natasha Romanoff (Marvel Cinematic Universe)'],['Spider-Man','蜘蛛俠','m','Peter Parker (Marvel Cinematic Universe)'],['Doctor Strange','奇異博士','m','Stephen Strange (Marvel Cinematic Universe)'],['Scarlet Witch','紅女巫','f','Wanda Maximoff (Marvel Cinematic Universe)'],
+['Black Panther','黑豹','m',"T'Challa (Marvel Cinematic Universe)"],['Thanos','魁隆','m','Thanos (Marvel Cinematic Universe)'],['Loki','洛基','m','Loki (Marvel Cinematic Universe)'],['Captain Marvel','驚奇隊長','f','Carol Danvers (Marvel Cinematic Universe)'],
+['Deadpool','死侍','m','Wade Wilson (film character)'],['Wolverine','狼人','m','Logan (film series character)'],
+// DCEU / DC
+['Batman','蝙蝠俠','m'],['Superman','超人','m','Clark Kent (DC Extended Universe)'],['Wonder Woman','神奇女俠','f','Diana Prince (DC Extended Universe)'],['The Flash','閃電俠','m','Barry Allen (DC Extended Universe)'],
+['Aquaman','水行俠','m','Arthur Curry (DC Extended Universe)'],['Harley Quinn','小丑女','f','Harley Quinn (DC Extended Universe)'],['Joker','小丑','m','Joker (character)'],['Catwoman','貓女','f'],
+['Supergirl','女超人','f','Supergirl (Kara Zor-El)'],['Shazam!','沙贊','m','Captain Marvel (DC Comics)'],
+// Harry Potter
+['Harry Potter','哈利波特','m','Harry Potter (character)'],['Hermione Granger','妙麗','f'],['Ron Weasley','榮恩','m'],['Albus Dumbledore','鄧不利多','m'],
+['Severus Snape','石內卜','m'],['Lord Voldemort','佛地魔','m'],['Draco Malfoy','德拉科馬份','m'],['Rubeus Hagrid','海格','m'],
+['Luna Lovegood','露娜','f'],['Minerva McGonagall','麥教授','f'],['Bellatrix Lestrange','貝拉','f'],['Ginny Weasley','金妮','f'],
+// Honourable Mentions + 西遊記師徒四人 + 二郎神 + 哪吒
+['Doraemon','多啦A夢','m','Doraemon (character)'],['Nobita Nobi','野比大雄','m'],['Pikachu','比卡超','m'],['Usagi Tsukino','月野兔','f','https://s4.anilist.co/file/anilistcdn/character/large/b2030-GQvVYPEYkXCy.jpg'],['Hello Kitty','凱蒂貓','f'],
+['Darth Vader','黑武士','m'],['Luke Skywalker','天行者路克','m'],['Princess Leia','莉亞公主','f'],['Yoda','尤達大師','m'],['Gandalf','甘道夫','m','https://upload.wikimedia.org/wikipedia/en/e/e9/Gandalf600ppx.jpg'],
+['Elsa','艾莎','f','Elsa (Frozen)'],['Mickey Mouse','米奇老鼠','m'],['Snow White','白雪公主','f','Snow White (Disney character)'],['Barbie','芭比','f','Barbie (film)'],['Wednesday Addams','星期三','f','https://upload.wikimedia.org/wikipedia/en/a/a7/Ricci_addams.JPG'],
+['Mario','瑪利歐','m'],['Chun-Li','春麗','f','https://upload.wikimedia.org/wikipedia/en/5/53/Chun-Li.png'],['Lara Croft','羅拉','f'],['Sherlock Holmes','福爾摩斯','m'],['James Bond','占士邦','m','https://upload.wikimedia.org/wikipedia/commons/7/7f/Daniel_Craig_-_Film_Premiere_%22Spectre%22_007_-_on_the_Red_Carpet_in_Berlin_%2822387409720%29_%28cropped%29.jpg'],
+['Sun Wukong','孫悟空 (西遊記)','m','Sun Wukong'],['Tang Sanzang','唐三藏','m'],['Zhu Bajie','豬八戒','m'],['Sha Wujing','沙悟淨','m'],
+['Erlang Shen','二郎神','m'],['Nezha','哪吒','m']
+],
 hist:[
 ['Leonardo da Vinci','達文西','m'],['William Shakespeare','莎士比亞','m'],['Napoleon','拿破崙','m'],['Qin Shi Huang','秦始皇','m'],
 ['Confucius','孔子','m'],['Genghis Khan','成吉思汗','m'],['Wu Zetian','武則天','f'],['Cleopatra','埃及妖后','f'],
@@ -251,12 +311,17 @@ const ASIAN=new Set([
 'Miyamoto Musashi','Oda Nobunaga','Toyotomi Hideyoshi','Tokugawa Ieyasu','Run Run Shaw','Lee Shau-kee','Zhang Yiming','Lei Jun','Morris Chang','Ren Zhengfei',
 'Tung Chee-hwa','Donald Tsang','Leung Chun-ying','Anson Chan','Regina Ip','Wong Yuk-man','Szeto Wah','Jasper Tsang','Leung Kwok-hung',
 'Chiang Kai-shek','Chiang Ching-kuo','Lee Teng-hui','Chen Shui-bian','Ma Ying-jeou','Lai Ching-te','Ko Wen-je','Han Kuo-yu','Hsiao Bi-khim','Annette Lu','Hung Hsiu-chu','James Soong',
-'Zhou Enlai','Liu Shaoqi','Jiang Zemin','Hu Jintao','Zhu Rongji','Wen Jiabao','Li Keqiang','Li Peng','Hu Yaobang','Zhao Ziyang','Wang Yi','Hua Chunying','Faker','Virgin Mary','Jesus','Gautama Buddha'
+'Zhou Enlai','Liu Shaoqi','Jiang Zemin','Hu Jintao','Zhu Rongji','Wen Jiabao','Li Keqiang','Li Peng','Hu Yaobang','Zhao Ziyang','Wang Yi','Hua Chunying','Faker','Virgin Mary','Jesus','Gautama Buddha',
+'Goku','Vegeta','Gohan','Piccolo','Frieza','Monkey D. Luffy','Roronoa Zoro','Nami','Sanji','Tony Tony Chopper',
+'Naruto Uzumaki','Sasuke Uchiha','Sakura Haruno','Kakashi Hatake','Itachi Uchiha','Tanjiro Kamado','Nezuko Kamado','Zenitsu Agatsuma','Inosuke Hashibira','Kyojuro Rengoku',
+'Eren Yeager','Mikasa Ackerman','Levi Ackerman','Armin Arlert','Erwin Smith','Satoru Gojo','Yuji Itadori','Megumi Fushiguro','Nobara Kugisaki','Ryomen Sukuna',
+'Doraemon','Nobita Nobi','Pikachu','Usagi Tsukino','Hello Kitty','Chun-Li','Sun Wukong','Tang Sanzang','Zhu Bajie','Sha Wujing','Erlang Shen','Nezha'
 ]);
 
 const POOL=[];
 Object.keys(RAW).forEach(c=>RAW[c].forEach(r=>POOL.push({
-  id:POOL.length,en:r[0],zh:r[1],cat:c,g:r[2],wiki:r[3]||r[0],
+  id:POOL.length,en:r[0],zh:r[1],cat:c,g:r[2],wiki:r[3]&&!r[3].startsWith('http')?r[3]:r[0],
+  img:r[3]&&r[3].startsWith('http')?r[3]:null,
   d:(c==='sci'||c==='hist')?!ALIVE.has(r[0]):DEAD.has(r[0]),
   e:c==='hk'?'a':c==='west'?'w':(ASIAN.has(r[0])?'a':'w')
 })));
@@ -269,24 +334,24 @@ const $=id=>document.getElementById(id);
 const app=$('app');
 
 /* ---------- Photos ---------- */
-const IMG_KEY='gw_img_v2';
+const IMG_KEY='gw_img_v3';
 let IMG={};try{IMG=JSON.parse(store.getItem(IMG_KEY)||'{}')}catch(e){}
 const saveIMG=()=>{try{store.setItem(IMG_KEY,JSON.stringify(IMG))}catch(e){}};
 const enc=encodeURIComponent;
 function refreshPhotos(){
   document.querySelectorAll('.ph').forEach(ph=>{
     if(ph.querySelector('img'))return;
-    const p=POOL[+ph.dataset.id],s=IMG[p.wiki];
+    const p=POOL[+ph.dataset.id],s=p.img||IMG[p.wiki];
     if(s){
       const im=new Image();im.loading='lazy';im.alt='';
-      im.onerror=()=>{im.remove();if(IMG[p.wiki]===s){IMG[p.wiki]=null;fallbackPhoto(p,s);}};
+      im.onerror=()=>{im.remove();if(!p.img&&IMG[p.wiki]===s){IMG[p.wiki]=null;fallbackPhoto(p,s);}};
       im.src=s;ph.appendChild(im);
     }
   });
 }
 async function loadImages(people){
   refreshPhotos();
-  const need=people.filter(p=>!(p.wiki in IMG));
+  const need=people.filter(p=>!p.img&&!(p.wiki in IMG));
   const chunks=[];
   need.forEach((p,i)=>{if(i%50===0)chunks.push([]);chunks[chunks.length-1].push(p);});
   await Promise.all(chunks.map(fetchChunk));
@@ -324,13 +389,15 @@ async function commonsThumb(q){
 }
 const FB_TRIED=new Set();
 async function fallbackPhoto(p,bad){
-  if(FB_TRIED.has(p.wiki))return;FB_TRIED.add(p.wiki);
-  const steps=[
-    ()=>wikiThumb('zh','titles='+enc(p.zh)),
-    ()=>wikiThumb('en','generator=search&gsrlimit=3&gsrsearch='+enc(p.en)),
-    ()=>wikiThumb('zh','generator=search&gsrlimit=3&gsrsearch='+enc(p.zh)),
-    ()=>commonsThumb(p.en)
-  ];
+  if(p.img||FB_TRIED.has(p.wiki))return;FB_TRIED.add(p.wiki);
+  const steps=p.cat==='fic'
+    ?[()=>wikiThumb('zh','titles='+enc(p.zh))]
+    :[
+      ()=>wikiThumb('zh','titles='+enc(p.zh)),
+      ()=>wikiThumb('en','generator=search&gsrlimit=3&gsrsearch='+enc(p.en)),
+      ()=>wikiThumb('zh','generator=search&gsrlimit=3&gsrsearch='+enc(p.zh)),
+      ()=>commonsThumb(p.en)
+    ];
   let u=null;
   for(const s of steps){const r=await s();if(r&&r!==bad){u=r;break}}
   IMG[p.wiki]=u;saveIMG();refreshPhotos();
