@@ -109,6 +109,7 @@
     basePreview: document.getElementById("base-preview"),
     joinCodeInput: document.getElementById("join-code-input"),
     joinRoomBtn: document.getElementById("join-room-btn"),
+    rejoinRoomBtn: document.getElementById("rejoin-room-btn"),
 
     // 連線等候大廳
     lobbyModal: document.getElementById("lobby-modal"),
@@ -673,9 +674,9 @@
     if (spoken) SND.speakCantonese(spoken, false);
   }
 
-  // --- Firebase 連線房間核心（支援 2 人 + 1 AI 或 3 人對戰，含斷線／誤觸返回自動重連） ---
+  // --- Firebase 連線房間核心（沿用《估人物》重連機制：本機 OKEY 記憶房號與座位 + 直接 connect 重連） ---
   const CLIENT_ID_KEY = "miles_ddz_client_id";
-  const ACTIVE_ROOM_KEY = "miles_ddz_active_room";
+  const OKEY = "ddz_online_v1";
 
   function getClientId() {
     try {
@@ -693,8 +694,8 @@
   function saveActiveRoomSession(code, seat) {
     try {
       localStorage.setItem(
-        ACTIVE_ROOM_KEY,
-        JSON.stringify({ code: String(code || "").toUpperCase(), seat: Number(seat), savedAt: Date.now() })
+        OKEY,
+        JSON.stringify({ room: String(code || "").toUpperCase(), me: Number(seat) })
       );
     } catch {
       /* ignore */
@@ -703,10 +704,10 @@
 
   function loadActiveRoomSession() {
     try {
-      const raw = localStorage.getItem(ACTIVE_ROOM_KEY);
+      const raw = localStorage.getItem(OKEY);
       if (!raw) return null;
       const obj = JSON.parse(raw);
-      if (!obj || !obj.code || Date.now() - (obj.savedAt || 0) > 6 * 3600 * 1000) return null;
+      if (!obj || !obj.room || typeof obj.me !== "number") return null;
       return obj;
     } catch {
       return null;
@@ -715,10 +716,27 @@
 
   function clearActiveRoomSession() {
     try {
-      localStorage.removeItem(ACTIVE_ROOM_KEY);
+      localStorage.removeItem(OKEY);
     } catch {
       /* ignore */
     }
+  }
+
+  function connectOnlineRoom(code, me) {
+    const db = Auth ? Auth.getDb() : null;
+    if (!db) {
+      alert("Firebase 無法連線，請檢查網路狀態。");
+      return;
+    }
+    const cleanCode = String(code || "").trim().toUpperCase();
+    detachOnline();
+    online.active = true;
+    online.roomCode = cleanCode;
+    online.mySeat = Number(me);
+    online.ref = db.ref(`doudizhu_rooms/${cleanCode}`);
+    saveActiveRoomSession(cleanCode, online.mySeat);
+    el.setupModal.hidden = true;
+    subscribeOnlineRoom();
   }
 
   function detachOnline() {
@@ -836,12 +854,19 @@
       alert("Firebase 無法連線，請檢查網路狀態。");
       return;
     }
+
+    // 沿用《估人物》邏輯：若本機已紀錄此房號與原座位，直接重連不走搶位 transaction，絕不會被誤判房間已滿
+    const sv = loadActiveRoomSession();
+    if (sv && sv.room === code) {
+      connectOnlineRoom(code, sv.me);
+      return;
+    }
+
     const ref = db.ref(`doudizhu_rooms/${code}`);
     let assignedSeat = -1;
     let errorReason = "";
     const myName = getMyDisplayName();
     const myClientId = getClientId();
-    const savedSession = loadActiveRoomSession();
 
     try {
       const res = await ref.transaction((cur) => {
@@ -851,7 +876,7 @@
         }
         const players = cur.players || [];
 
-        // 1. 優先以裝置 clientId 辨識原座位（就算未登入帳號、殺掉 App 或誤按上一頁也能直接回原位）
+        // 1. 優先以裝置 clientId 辨識原座位
         const byClientIdx = players.findIndex((p) => p.isHuman && p.joined && p.clientId && p.clientId === myClientId);
         if (byClientIdx >= 0) {
           assignedSeat = byClientIdx;
@@ -869,22 +894,7 @@
           }
         }
 
-        // 3. 以本機記錄的同房號座位號碼取回原座位
-        if (
-          savedSession &&
-          savedSession.code === code &&
-          Number.isInteger(savedSession.seat) &&
-          players[savedSession.seat] &&
-          players[savedSession.seat].isHuman &&
-          players[savedSession.seat].joined
-        ) {
-          players[savedSession.seat].clientId = myClientId;
-          assignedSeat = savedSession.seat;
-          cur.players = players;
-          return cur;
-        }
-
-        // 4. 新玩家加入空位
+        // 3. 新玩家加入空位
         const openIdx = players.findIndex((p) => p.isHuman && !p.joined);
         if (openIdx === -1) {
           errorReason = "此房間已滿！";
@@ -903,66 +913,48 @@
         return;
       }
 
-      detachOnline();
-      online.active = true;
-      online.roomCode = code;
-      online.mySeat = assignedSeat;
-      online.ref = ref;
-      saveActiveRoomSession(code, assignedSeat);
-      el.setupModal.hidden = true;
-      subscribeOnlineRoom();
+      connectOnlineRoom(code, assignedSeat);
     } catch (err) {
       alert(`加入房間失敗：${err.message || err}`);
     }
   }
 
   async function tryAutoRejoinRoom() {
-    const saved = loadActiveRoomSession();
-    if (!saved || !saved.code) return;
+    const sv = loadActiveRoomSession();
+    if (!sv || !sv.room) return;
     const db = Auth ? Auth.getDb() : null;
     if (!db) return;
     try {
-      const ref = db.ref(`doudizhu_rooms/${saved.code}`);
-      const snap = await ref.once("value");
+      const snap = await db.ref(`doudizhu_rooms/${sv.room}`).once("value");
       const data = snap.val();
-      if (!data || data.phase === "match_end") {
+      if (!data) {
         clearActiveRoomSession();
+        syncSetupForm();
         return;
       }
-      const players = data.players || [];
-      const myClientId = getClientId();
-      const myName = getMyDisplayName();
-      let seat = players.findIndex((p) => p.isHuman && p.joined && p.clientId && p.clientId === myClientId);
-      if (seat < 0 && myName && myName !== "你（連炸高手）") {
-        seat = players.findIndex((p) => p.isHuman && p.joined && p.name === myName);
-      }
-      if (seat < 0 && players[saved.seat] && players[saved.seat].isHuman && players[saved.seat].joined) {
-        seat = saved.seat;
-      }
-      if (seat < 0) {
+      if (data.phase === "match_end") {
         clearActiveRoomSession();
+        syncSetupForm();
         return;
       }
-      detachOnline();
-      online.active = true;
-      online.roomCode = saved.code;
-      online.mySeat = seat;
-      online.ref = ref;
-      el.setupModal.hidden = true;
-      subscribeOnlineRoom();
+      connectOnlineRoom(sv.room, sv.me);
     } catch {
-      /* 網路失敗時留在設定頁，仍可手動輸入房號重連 */
+      /* 若暫時斷網，設定視窗仍會顯示「▶️ 重新加入房間」按鈕供隨時一鍵重連 */
     }
   }
 
   function subscribeOnlineRoom() {
     if (!online.ref) return;
+    const code = online.roomCode;
     online.ref.on("value", (snap) => {
+      if (!online.active || online.roomCode !== code) return;
       const data = snap.val();
       if (!data) {
         clearActiveRoomSession();
         detachOnline();
+        syncSetupForm();
         el.setupModal.hidden = false;
+        alert("房間已關閉或不存在。");
         return;
       }
       applyRemoteState(data);
@@ -1783,6 +1775,15 @@
     });
     updateBasePreview();
     el.closeSetupBtn.hidden = !state.inMatch;
+    if (el.rejoinRoomBtn) {
+      const sv = loadActiveRoomSession();
+      if (sv && sv.room && (!online.active || online.roomCode !== sv.room)) {
+        el.rejoinRoomBtn.hidden = false;
+        el.rejoinRoomBtn.textContent = `▶️ 重新加入房間 ${sv.room}`;
+      } else {
+        el.rejoinRoomBtn.hidden = true;
+      }
+    }
   }
 
   function updateBasePreview() {
@@ -1800,6 +1801,12 @@
 
   if (el.joinRoomBtn && el.joinCodeInput) {
     el.joinRoomBtn.addEventListener("click", () => joinOnlineRoom(el.joinCodeInput.value));
+  }
+  if (el.rejoinRoomBtn) {
+    el.rejoinRoomBtn.addEventListener("click", () => {
+      const sv = loadActiveRoomSession();
+      if (sv && sv.room) connectOnlineRoom(sv.room, sv.me);
+    });
   }
 
   if (el.leaveLobbyBtn) {
