@@ -624,6 +624,7 @@ body {
   position: relative;
   width: 70px;
   height: 100px;
+  touch-action: none;
   border-radius: 10px;
   background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
   border: 1px solid #cbd5e1;

@@ -232,12 +232,13 @@
     recordGuessWhoResult,
   };
 
-  /* 全站防縮放鎖定（防止 iOS/Android 雙擊放大、兩指縮放與誤觸縮放） */
+  /* 全站防縮放鎖定（防止 iOS/Android 雙擊放大、連點手牌放大與兩指縮放） */
   (function lockMobileViewport() {
     const prevent = (e) => e.preventDefault();
     document.addEventListener("gesturestart", prevent, { passive: false });
     document.addEventListener("gesturechange", prevent, { passive: false });
     document.addEventListener("gestureend", prevent, { passive: false });
+    document.addEventListener("dblclick", prevent, { passive: false });
 
     document.addEventListener(
       "touchmove",
@@ -254,12 +255,17 @@
       "touchend",
       (e) => {
         const target = e.target;
-        if (target && target.closest && target.closest("input, textarea, select, button, a, .card")) {
+        /* 手牌使用 pointerdown 選牌，直接在 touchend 阻擋預設行為即可徹底杜絕連點兩張牌觸發 iOS 放大 */
+        if (target && target.closest && target.closest(".card, .hand-tray")) {
+          e.preventDefault();
+          return;
+        }
+        if (target && target.closest && target.closest("input, textarea, select, button, a")) {
           lastTapTime = 0;
           return;
         }
         const now = Date.now();
-        if (now - lastTapTime <= 320) {
+        if (now - lastTapTime <= 450) {
           e.preventDefault();
         }
         lastTapTime = now;
