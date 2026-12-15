@@ -1,0 +1,1930 @@
+/**
+ * 開心鬥一番 · 歡樂連炸 主遊戲控制器
+ * 支援 1～3 人連線（Firebase Realtime Database，自動補 AI）、流暢廣東話語音、雲端戰績紀錄
+ */
+(function (global) {
+  "use strict";
+
+  const E = global.DoudizhuEngine;
+  const AI = global.DoudizhuAI;
+  const SND = global.DoudizhuSound;
+  const Auth = global.MilesAuth;
+
+  const SETTINGS_KEY = "happy_doudizhu_chain_bomb_v3";
+  const ROOM_ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+  const DEFAULT_SETTINGS = {
+    humanCount: 1, // 1 | 2 | 3
+    cap: 0, // 0 代表不封頂
+    rounds: 6, // 0 代表無限局
+    turnTimer: 20, // 0 代表不限時
+    baseBet: 1000,
+  };
+
+  let settings = loadSettings();
+  let fxTimeoutId = null;
+
+  // 連線狀態（單機 1 人時 online.active = false）
+  const online = {
+    active: false,
+    roomCode: "",
+    mySeat: 0,
+    ref: null,
+    lastEventSeq: 0,
+    lastRecordedRound: 0,
+    aiScheduledKey: "",
+  };
+
+  const state = {
+    inMatch: false,
+    round: 0,
+    phase: "idle", // idle | lobby | bidding | playing | round_end | match_end
+    players: [
+      { id: 0, name: "玩家 1", isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 1, name: "銅鑼灣地主", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 2, name: "旺角雀聖", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+    ],
+    bottom: [],
+    landlordIndex: -1,
+    currentTurn: 0,
+    bidStarter: 0,
+    bidStep: 0,
+    bidCalledBy: -1,
+    bidPassed: [false, false, false],
+    grabCount: 0,
+    bombMult: 1,
+    springMult: 1,
+    springLabel: "",
+    roundMaxChain: 0,
+    matchMaxMult: 2,
+    matchTotalBombs: 0,
+    lastPlay: null,
+    lastPlayer: -1,
+    passCount: 0,
+    selectedIds: new Set(),
+    hintList: [],
+    hintCursor: 0,
+    autoPlay: false,
+    turnSecondsLeft: 0,
+    turnIntervalId: null,
+    aiTimeoutId: null,
+    playedCardsGlobal: [],
+    lastRoundDeltas: [0, 0, 0],
+    lastWinner: -1,
+    eventSeq: 0,
+  };
+
+  const el = {
+    arena: document.getElementById("arena"),
+    fxOverlay: document.getElementById("fx-overlay"),
+    hudRound: document.getElementById("hud-round"),
+    hudRoom: document.getElementById("hud-room"),
+    hudBase: document.getElementById("hud-base"),
+    hudCap: document.getElementById("hud-cap"),
+    hudMult: document.getElementById("hud-mult"),
+    hudChainTag: document.getElementById("hud-chain-tag"),
+    multDetailBtn: document.getElementById("mult-detail-btn"),
+    counterToggleBtn: document.getElementById("counter-toggle-btn"),
+    closeCounterBtn: document.getElementById("close-counter-btn"),
+    cardCounter: document.getElementById("card-counter"),
+    counterGrid: document.getElementById("counter-grid"),
+    soundToggleBtn: document.getElementById("sound-toggle-btn"),
+    rulesBtn: document.getElementById("rules-btn"),
+    restartMatchBtn: document.getElementById("restart-match-btn"),
+    bottomCards: document.getElementById("bottom-cards"),
+    phaseBanner: document.getElementById("phase-banner"),
+    handTray: document.getElementById("hand-tray"),
+    actionButtons: document.getElementById("action-buttons"),
+    timer0: document.getElementById("timer-0"),
+    timer0Text: document.getElementById("timer-0-text"),
+    autoPlayBtn: document.getElementById("auto-play-btn"),
+
+    // 設定彈窗
+    setupModal: document.getElementById("setup-modal"),
+    closeSetupBtn: document.getElementById("close-setup-btn"),
+    setupForm: document.getElementById("setup-form"),
+    cfgUncapped: document.getElementById("cfg-uncapped"),
+    cfgCapInput: document.getElementById("cfg-cap-input"),
+    cfgInfiniteRounds: document.getElementById("cfg-infinite-rounds"),
+    cfgRoundsInput: document.getElementById("cfg-rounds-input"),
+    cfgNoTimer: document.getElementById("cfg-no-timer"),
+    cfgTimerInput: document.getElementById("cfg-timer-input"),
+    cfgBaseInput: document.getElementById("cfg-base-input"),
+    basePreview: document.getElementById("base-preview"),
+    joinCodeInput: document.getElementById("join-code-input"),
+    joinRoomBtn: document.getElementById("join-room-btn"),
+
+    // 連線等候大廳
+    lobbyModal: document.getElementById("lobby-modal"),
+    lobbyCode: document.getElementById("lobby-code"),
+    lobbySeats: document.getElementById("lobby-seats"),
+    leaveLobbyBtn: document.getElementById("leave-lobby-btn"),
+
+    // 倍數與結算彈窗
+    multModal: document.getElementById("mult-modal"),
+    closeMultBtn: document.getElementById("close-mult-btn"),
+    multBreakdown: document.getElementById("mult-breakdown"),
+    resultModal: document.getElementById("result-modal"),
+    resultBanner: document.getElementById("result-banner"),
+    resultMeta: document.getElementById("result-meta"),
+    resultTbody: document.getElementById("result-tbody"),
+    resultStats: document.getElementById("result-stats"),
+    resultSettingsBtn: document.getElementById("result-settings-btn"),
+    nextRoundBtn: document.getElementById("next-round-btn"),
+  };
+
+  // 座位視角轉換：自己永遠在畫面下方 slot 0，下家在右 slot 1，上家在左 slot 2
+  function mySeat() {
+    return online.active ? online.mySeat : 0;
+  }
+  function seatToSlot(seatIdx) {
+    return (seatIdx - mySeat() + 3) % 3;
+  }
+  function slotToSeat(slotIdx) {
+    return (mySeat() + slotIdx) % 3;
+  }
+
+  function getMyDisplayName() {
+    const u = Auth ? Auth.getCurrentUsername() : "";
+    return u || "你（連炸高手）";
+  }
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      return { ...DEFAULT_SETTINGS, ...saved };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  function saveSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+
+  function fmtNum(n) {
+    return Math.round(n).toLocaleString("zh-HK");
+  }
+
+  function fmtCompact(n) {
+    const abs = Math.abs(n);
+    const sign = n < 0 ? "-" : "";
+    if (abs >= 1e8) return `${sign}${(abs / 1e8).toFixed(abs % 1e8 === 0 ? 0 : 2)}億`;
+    if (abs >= 1e4 && abs % 1000 === 0) return `${sign}${(abs / 1e4).toFixed(abs % 1e4 === 0 ? 0 : 1)}萬`;
+    return fmtNum(n);
+  }
+
+  function clearTimers() {
+    if (state.turnIntervalId) {
+      clearInterval(state.turnIntervalId);
+      state.turnIntervalId = null;
+    }
+    if (state.aiTimeoutId) {
+      clearTimeout(state.aiTimeoutId);
+      state.aiTimeoutId = null;
+    }
+  }
+
+  function getPublicMultiplier(includeCap = true) {
+    const baseMult = 2; // 初始倍數為 2
+    const bidMult = Math.pow(2, state.grabCount);
+    const raw = baseMult * bidMult * state.bombMult * state.springMult;
+    if (includeCap && settings.cap > 0) {
+      return Math.min(raw, settings.cap);
+    }
+    return raw;
+  }
+
+  function buildCardElement(card, opts = {}) {
+    const { selectable = false, faceDown = false, isBombGold = false, chainTag = "" } = opts;
+    const div = document.createElement("div");
+    div.className = `card ${card.color}${card.isJoker ? " joker" : ""}${faceDown ? " back" : ""}${isBombGold && !faceDown ? " bomb-gold" : ""}`;
+    div.dataset.id = String(card.id);
+
+    if (!faceDown) {
+      if (selectable && state.selectedIds.has(card.id)) div.classList.add("selected");
+      if (chainTag) {
+        const tag = document.createElement("span");
+        tag.className = "chain-tag";
+        tag.textContent = chainTag;
+        div.appendChild(tag);
+      }
+
+      const corner = document.createElement("div");
+      corner.className = "card-corner";
+      const rankEl = document.createElement("span");
+      rankEl.className = "card-rank";
+      rankEl.textContent = card.label;
+      const suitEl = document.createElement("span");
+      suitEl.className = "card-suit";
+      suitEl.textContent = card.isJoker ? "" : card.symbol;
+      corner.appendChild(rankEl);
+      corner.appendChild(suitEl);
+
+      const art = document.createElement("div");
+      art.className = "card-center-art";
+      art.textContent = card.isJoker ? (card.rank === 17 ? "🃏" : "🎭") : card.symbol;
+
+      div.appendChild(corner);
+      div.appendChild(art);
+    }
+    return div;
+  }
+
+  // --- 無方框立體與全螢幕特效 ---
+  function buildFirecrackerSvg(cls) {
+    return `
+      <svg class="${cls}" viewBox="0 0 120 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M60 36 C62 18, 76 14, 86 10" stroke="#fde047" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="88" cy="10" r="9" fill="#fef08a"/>
+        <circle cx="88" cy="10" r="15" fill="#f97316" opacity="0.55"/>
+        <rect x="34" y="36" width="52" height="114" rx="14" fill="url(#crkRed)"/>
+        <rect x="34" y="50" width="52" height="14" fill="#facc15"/>
+        <rect x="34" y="122" width="52" height="14" fill="#facc15"/>
+        <text x="60" y="102" text-anchor="middle" fill="#fef08a" font-size="30" font-weight="900">炮</text>
+        <defs>
+          <linearGradient id="crkRed" x1="34" y1="36" x2="86" y2="150" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#ef4444"/><stop offset="0.55" stop-color="#dc2626"/><stop offset="1" stop-color="#7f1d1d"/>
+          </linearGradient>
+        </defs>
+      </svg>`;
+  }
+
+  function buildFxHtml(type) {
+    if (type === "rocket") {
+      return `
+        <div class="fx-scene fx-scene-rocket">
+          <div class="rocket-trail"></div>
+          <svg class="rocket-ship" viewBox="0 0 160 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g class="rocket-flame">
+              <path d="M52 212 Q80 355 108 212 Z" fill="url(#flameOuter)"/>
+              <path d="M64 212 Q80 310 96 212 Z" fill="#fef08a"/>
+            </g>
+            <path d="M46 168 L14 218 L48 206 Z" fill="#dc2626"/>
+            <path d="M114 168 L146 218 L112 206 Z" fill="#dc2626"/>
+            <path d="M80 12 C112 52 120 112 114 206 L46 206 C40 112 48 52 80 12 Z" fill="url(#bodyMetal)"/>
+            <path d="M80 12 C98 34 106 56 108 76 L52 76 C54 56 62 34 80 12 Z" fill="#dc2626"/>
+            <circle cx="80" cy="118" r="20" fill="#0ea5e9" stroke="#facc15" stroke-width="5"/>
+            <circle cx="74" cy="112" r="6" fill="#e0f2fe" opacity="0.8"/>
+            <rect x="54" y="198" width="52" height="16" rx="4" fill="#475569"/>
+            <defs>
+              <linearGradient id="bodyMetal" x1="46" y1="12" x2="114" y2="206" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ffffff"/><stop offset="0.6" stop-color="#e2e8f0"/><stop offset="1" stop-color="#94a3b8"/>
+              </linearGradient>
+              <linearGradient id="flameOuter" x1="80" y1="212" x2="80" y2="355" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#fef08a"/><stop offset="0.45" stop-color="#f97316"/><stop offset="1" stop-color="#dc2626" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="fx-word fx-word-rocket">火箭！</div>
+        </div>`;
+    }
+    if (type === "chain2") {
+      const leftRow = Array.from({ length: 4 }, () => buildFirecrackerSvg("cracker-item")).join("");
+      const rightRow = Array.from({ length: 4 }, () => buildFirecrackerSvg("cracker-item")).join("");
+      return `
+        <div class="fx-scene fx-scene-chain2">
+          <div class="blast-ring"></div>
+          <svg class="spark-burst" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+            ${Array.from({ length: 18 }, (_, i) => {
+              const a = (i * 20 * Math.PI) / 180;
+              const x1 = 200 + Math.cos(a) * 60;
+              const y1 = 200 + Math.sin(a) * 60;
+              const x2 = 200 + Math.cos(a) * (i % 2 === 0 ? 190 : 145);
+              const y2 = 200 + Math.sin(a) * (i % 2 === 0 ? 190 : 145);
+              return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${i % 2 === 0 ? "#fde047" : "#ef4444"}" stroke-width="${i % 2 === 0 ? 6 : 4}" stroke-linecap="round"/>`;
+            }).join("")}
+          </svg>
+          <div class="cracker-wrap">
+            <div class="cracker-row cracker-row-left">${leftRow}</div>
+            <div class="cracker-row cracker-row-right">${rightRow}</div>
+          </div>
+          <div class="fx-word fx-word-chain2">雙炮齊響</div>
+        </div>`;
+    }
+    if (type === "chain3") {
+      return `
+        <div class="fx-scene fx-scene-chain3">
+          <img class="fx-art-bg" src="./assets/fx_chain3.jpg" alt="" />
+          <div class="fx-art-vignette"></div>
+          <div class="sun-rays"></div>
+          <div class="fx-shimmer-layer"></div>
+          <div class="fx-word fx-word-chain3">三羊開泰</div>
+        </div>`;
+    }
+    if (type === "chain4") {
+      return `
+        <div class="fx-scene fx-scene-chain4">
+          <img class="fx-art-bg" src="./assets/fx_chain4.jpg" alt="" />
+          <div class="fx-art-vignette"></div>
+          <div class="fx-shimmer-layer"></div>
+          <div class="fx-word fx-word-chain4">四海昇平</div>
+        </div>`;
+    }
+    if (type === "chain5") {
+      return `
+        <div class="fx-scene fx-scene-chain5">
+          <img class="fx-art-bg" src="./assets/fx_chain5.jpg" alt="" />
+          <div class="fx-art-vignette"></div>
+          <div class="silver-beams"></div>
+          <div class="fx-shimmer-layer"></div>
+          <div class="fx-word fx-word-chain5">五嶽獨尊</div>
+        </div>`;
+    }
+    if (type === "airplane") {
+      return `
+        <div class="fx-scene fx-scene-airplane">
+          <svg class="jet-svg" viewBox="0 0 320 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M20 74 L125 60 L250 42 C288 38 308 50 310 62 C308 74 282 82 246 84 L128 84 L38 96 Z" fill="#f8fafc"/>
+            <path d="M132 60 L82 14 L118 14 L184 56 Z" fill="#38bdf8"/>
+            <path d="M132 82 L88 128 L122 128 L184 82 Z" fill="#0284c7"/>
+            <path d="M24 72 L6 38 L28 38 L52 68 Z" fill="#0ea5e9"/>
+            <ellipse cx="268" cy="58" rx="18" ry="6" fill="#0369a1"/>
+          </svg>
+          <div class="fx-word fx-word-air">飛機！</div>
+        </div>`;
+    }
+    if (type === "double_seq") {
+      return `
+        <div class="fx-scene fx-scene-double">
+          <div class="ribbon-streak"></div>
+          <div class="fx-word fx-word-double">連對！</div>
+        </div>`;
+    }
+    if (type === "spring") {
+      return `
+        <div class="fx-scene fx-scene-spring">
+          <div class="fx-word fx-word-spring">🌸 春天 ×3 🌸</div>
+        </div>`;
+    }
+    return `
+      <div class="fx-scene fx-scene-bomb">
+        <div class="bomb-ring"></div>
+        <div class="fx-word fx-word-bomb">💣 炸彈！</div>
+      </div>`;
+  }
+
+  function showVisualFx(type, durationMs = 1200, shake = false) {
+    if (fxTimeoutId) {
+      clearTimeout(fxTimeoutId);
+      fxTimeoutId = null;
+    }
+    el.fxOverlay.innerHTML = buildFxHtml(type);
+    el.fxOverlay.hidden = false;
+    if (shake) {
+      el.arena.classList.remove("shake");
+      void el.arena.offsetWidth;
+      el.arena.classList.add("shake");
+    }
+    fxTimeoutId = setTimeout(() => {
+      el.fxOverlay.hidden = true;
+      el.fxOverlay.innerHTML = "";
+      fxTimeoutId = null;
+    }, durationMs);
+  }
+
+  // --- 九句流暢廣東話吹水對白（單次流暢合成，絕不截斷停頓） ---
+  const TAUNT_LINES = [
+    {
+      text: "高抬貴手喎，我執死雞啫",
+      tag: "串嘴炫耀",
+      opts: { rate: "+6%", pitch: "+12Hz", volume: "+10%", browserRate: 1.06, browserPitch: 1.2 },
+    },
+    {
+      text: "咪嘈冤巴閉啦！打牌就打牌啦！",
+      tag: "嬲爆怒喝",
+      opts: { rate: "+15%", pitch: "+7Hz", volume: "+20%", voiceGender: "male", browserRate: 1.15, browserPitch: 1.1 },
+    },
+    {
+      text: "乜撚嘢牌嚟㗎...",
+      ttsText: "乜懶嘢牌嚟㗎",
+      tag: "慢速怨氣",
+      opts: { rate: "-15%", pitch: "-5Hz", volume: "+4%", voiceGender: "male", browserRate: 0.85, browserPitch: 0.9 },
+    },
+    {
+      text: "爛牌做地主呀屌！",
+      tag: "慢速呻吟",
+      opts: { rate: "-14%", pitch: "-4Hz", volume: "+6%", voiceGender: "male", browserRate: 0.86, browserPitch: 0.92 },
+    },
+    {
+      text: "唔識派牌唔好派啦！",
+      tag: "極速發火",
+      opts: { rate: "+20%", pitch: "+9Hz", volume: "+20%", voiceGender: "male", browserRate: 1.2, browserPitch: 1.14 },
+    },
+    {
+      text: "喂喂喂唔好偷望！",
+      tag: "急促喝止",
+      opts: { rate: "+22%", pitch: "+12Hz", volume: "+15%", browserRate: 1.22, browserPitch: 1.2 },
+    },
+    {
+      text: "今鋪要贏，真係要食腦啦",
+      tag: "冷靜慢講",
+      opts: { rate: "-14%", pitch: "-4Hz", volume: "+0%", voiceGender: "male", browserRate: 0.86, browserPitch: 0.92 },
+    },
+    {
+      text: "今晚贏鋪大!",
+      tag: "開心興奮",
+      opts: { rate: "+12%", pitch: "+13Hz", volume: "+14%", browserRate: 1.12, browserPitch: 1.22 },
+    },
+    {
+      text: "比啲靚牌嚟！",
+      tag: "充滿希望",
+      opts: { rate: "+5%", pitch: "+11Hz", volume: "+10%", voiceGender: "female", browserRate: 1.05, browserPitch: 1.16 },
+    },
+  ];
+
+  // --- 畫面渲染（皆依 mySeat 視角對映至 slot 0/1/2） ---
+  function renderHud() {
+    el.hudRound.textContent = state.inMatch
+      ? settings.rounds > 0
+        ? `第 ${state.round} / ${settings.rounds} 局`
+        : `第 ${state.round} 局（無限）`
+      : "準備開局";
+    if (online.active) {
+      el.hudRoom.hidden = false;
+      el.hudRoom.textContent = `房號：${online.roomCode}`;
+    } else {
+      el.hudRoom.hidden = true;
+    }
+    el.hudBase.textContent = `底注：${fmtCompact(settings.baseBet)}`;
+    el.hudCap.textContent = settings.cap === 0 ? "封頂：不封頂" : `封頂：${fmtNum(settings.cap)}倍`;
+
+    const mult = getPublicMultiplier(true);
+    el.hudMult.textContent = `×${fmtNum(mult)}`;
+    const activeChain = state.lastPlay && state.lastPlay.info.type === "chain_bomb" ? state.lastPlay.info.bombCount : 0;
+    el.hudChainTag.hidden = activeChain < 2;
+    if (activeChain >= 2) {
+      const k = Math.min(activeChain, 5);
+      el.hudChainTag.textContent = `${E.getChainLabel(k)} · ${E.getChainSlogan(k)}`;
+    }
+    el.restartMatchBtn.hidden = !state.inMatch;
+  }
+
+  function renderPlayers() {
+    for (let slot = 0; slot < 3; slot++) {
+      const seat = slotToSeat(slot);
+      const p = state.players[seat];
+      document.getElementById(`name-${slot}`).textContent =
+        seat === mySeat() ? `${p.name}（你）` : p.name;
+
+      const coinsEl = document.getElementById(`coins-${slot}`);
+      coinsEl.textContent = p.coins > 0 ? `+${fmtNum(p.coins)}` : fmtNum(p.coins);
+      coinsEl.classList.toggle("pos", p.coins > 0);
+      coinsEl.classList.toggle("neg", p.coins < 0);
+      document.getElementById(`count-${slot}`).textContent = String((p.hand || []).length);
+
+      const cardBox = document.querySelector(slot === 0 ? ".self-profile" : `#seat-${slot} .player-card`);
+      if (cardBox) {
+        const isActive = (state.phase === "bidding" || state.phase === "playing") && state.currentTurn === seat;
+        cardBox.classList.toggle("active-turn", isActive);
+      }
+
+      const roleEl = document.getElementById(`role-${slot}`);
+      if (state.landlordIndex >= 0) {
+        roleEl.hidden = false;
+        const isLL = state.landlordIndex === seat;
+        roleEl.textContent = isLL ? "地主" : "農民";
+        roleEl.classList.toggle("landlord", isLL);
+      } else {
+        roleEl.hidden = true;
+      }
+
+      if (slot > 0) {
+        const openEl = document.getElementById(`open-hand-${slot}`);
+        openEl.innerHTML = "";
+        if (state.phase === "round_end" || state.phase === "match_end") {
+          openEl.hidden = false;
+          const ann = E.annotateHandBombs(p.hand || []);
+          for (const c of p.hand || []) {
+            openEl.appendChild(
+              buildCardElement(c, {
+                isBombGold: ann.bombCardIds.has(c.id),
+                chainTag: ann.chainBadges.get(c.id) || "",
+              })
+            );
+          }
+        } else {
+          openEl.hidden = true;
+        }
+      }
+    }
+  }
+
+  function renderBottomCards(reveal) {
+    el.bottomCards.innerHTML = "";
+    for (const c of state.bottom || []) {
+      el.bottomCards.appendChild(buildCardElement(c, { faceDown: !reveal }));
+    }
+  }
+
+  let dragging = false;
+  let dragToggleMode = true;
+  let lastTouchedCardId = null;
+
+  function renderHandTray() {
+    el.handTray.innerHTML = "";
+    const hand = state.players[mySeat()].hand || [];
+    const ann = E.annotateHandBombs(hand);
+
+    for (const card of hand) {
+      const cardEl = buildCardElement(card, {
+        selectable: true,
+        faceDown: false,
+        isBombGold: ann.bombCardIds.has(card.id),
+        chainTag: ann.chainBadges.get(card.id) || "",
+      });
+      cardEl.addEventListener("pointerdown", (ev) => {
+        if (state.phase !== "playing" && state.phase !== "bidding") return;
+        ev.preventDefault();
+        dragging = true;
+        lastTouchedCardId = card.id;
+        dragToggleMode = !state.selectedIds.has(card.id);
+        toggleCardSelection(card.id, dragToggleMode);
+      });
+      cardEl.addEventListener("pointerenter", () => {
+        if (!dragging || lastTouchedCardId === card.id) return;
+        lastTouchedCardId = card.id;
+        toggleCardSelection(card.id, dragToggleMode);
+      });
+      el.handTray.appendChild(cardEl);
+    }
+  }
+
+  // 支援 iOS / Android 手指橫掃連選多張牌
+  el.handTray.addEventListener(
+    "touchmove",
+    (ev) => {
+      if (!dragging || !ev.touches || !ev.touches[0]) return;
+      const t = ev.touches[0];
+      const hit = document.elementFromPoint(t.clientX, t.clientY);
+      const cardEl = hit && hit.closest ? hit.closest(".hand-tray .card") : null;
+      if (cardEl) {
+        const cid = Number(cardEl.dataset.id);
+        if (cid && cid !== lastTouchedCardId) {
+          lastTouchedCardId = cid;
+          toggleCardSelection(cid, dragToggleMode);
+        }
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener("pointerup", () => {
+    dragging = false;
+    lastTouchedCardId = null;
+  });
+  document.addEventListener("pointercancel", () => {
+    dragging = false;
+    lastTouchedCardId = null;
+  });
+
+  function toggleCardSelection(cardId, forceSelect) {
+    if (forceSelect) state.selectedIds.add(cardId);
+    else state.selectedIds.delete(cardId);
+    SND.playSelect();
+    const cardEl = el.handTray.querySelector(`.card[data-id="${cardId}"]`);
+    if (cardEl) cardEl.classList.toggle("selected", forceSelect);
+    updatePlayButtonState();
+  }
+
+  function renderCardCounter() {
+    const remaining = new Map();
+    for (let r = 3; r <= 15; r++) remaining.set(r, 4);
+    remaining.set(16, 1);
+    remaining.set(17, 1);
+
+    for (const c of state.players[mySeat()].hand || []) {
+      remaining.set(c.rank, Math.max(0, remaining.get(c.rank) - 1));
+    }
+    for (const c of state.playedCardsGlobal || []) {
+      remaining.set(c.rank, Math.max(0, remaining.get(c.rank) - 1));
+    }
+
+    el.counterGrid.innerHTML = "";
+    for (let r = 17; r >= 3; r--) {
+      const cnt = remaining.get(r) || 0;
+      const cell = document.createElement("div");
+      cell.className = `counter-cell${cnt === 0 ? " zero" : ""}`;
+      cell.innerHTML = `<span class="c-rank">${E.RANK_LABELS[r]}</span><span>${cnt}</span>`;
+      el.counterGrid.appendChild(cell);
+    }
+  }
+
+  function showBubbleBySeat(seatIdx, text) {
+    const slot = seatToSlot(seatIdx);
+    const b = document.getElementById(`bubble-${slot}`);
+    if (!b) return;
+    b.hidden = false;
+    b.textContent = text;
+  }
+
+  function clearPlayedSlot(slot) {
+    const z = document.getElementById(`played-${slot}`);
+    const b = document.getElementById(`bubble-${slot}`);
+    if (z) z.innerHTML = "";
+    if (b) b.hidden = true;
+  }
+
+  function clearAllPlayedZones() {
+    for (let slot = 0; slot < 3; slot++) clearPlayedSlot(slot);
+  }
+
+  function renderPlayedBySeat(seatIdx, cards) {
+    const slot = seatToSlot(seatIdx);
+    const zone = document.getElementById(`played-${slot}`);
+    const b = document.getElementById(`bubble-${slot}`);
+    if (zone) zone.innerHTML = "";
+    if (b) b.hidden = true;
+    const ann = E.annotateHandBombs(cards);
+    for (const c of cards) {
+      zone.appendChild(
+        buildCardElement(c, {
+          isBombGold: ann.bombCardIds.has(c.id),
+          chainTag: ann.chainBadges.get(c.id) || "",
+        })
+      );
+    }
+  }
+
+  function triggerPlayAudioAndFx(info) {
+    const spoken = E.getCantoneseSpeechForPlay(info);
+
+    if (info.type === "rocket") {
+      SND.playRocket();
+      showVisualFx("rocket", 1350, true);
+      SND.speakCantonese("火箭！", true);
+      return;
+    }
+
+    if (info.type === "chain_bomb") {
+      const k = Math.min(info.bombCount, 5);
+      const slogan = E.getChainSlogan(k);
+      const durationMap = { 2: 1250, 3: 1350, 4: 1400, 5: 1500 };
+      const sfxMap = {
+        2: () => SND.playChain2(),
+        3: () => SND.playChain3(),
+        4: () => SND.playChain4(),
+        5: () => SND.playChain5(),
+      };
+      (sfxMap[k] || sfxMap[5])();
+      showVisualFx(`chain${k}`, durationMap[k] || 1500, true);
+      SND.speakCantonese(`${slogan}！`, true);
+      return;
+    }
+
+    if (info.type === "bomb") {
+      SND.playBomb();
+      showVisualFx("bomb", 1000, true);
+      SND.speakCantonese("炸彈！", true);
+      return;
+    }
+
+    if (info.type === "airplane" || info.type === "airplane_single" || info.type === "airplane_pair") {
+      SND.playAirplane();
+      showVisualFx("airplane", 1100, false);
+      SND.speakCantonese("飛機！", true);
+      return;
+    }
+
+    if (info.type === "double_seq") {
+      SND.playDoubleSeq();
+      showVisualFx("double_seq", 950, false);
+      SND.speakCantonese("連對！", true);
+      return;
+    }
+
+    SND.playCard();
+    if (spoken) SND.speakCantonese(spoken, false);
+  }
+
+  // --- Firebase 連線房間核心（支援 2 人 + 1 AI 或 3 人對戰） ---
+  function detachOnline() {
+    if (online.ref) {
+      online.ref.off();
+      online.ref = null;
+    }
+    online.active = false;
+    online.roomCode = "";
+    online.mySeat = 0;
+    online.lastEventSeq = 0;
+    online.lastRecordedRound = 0;
+    online.aiScheduledKey = "";
+    el.lobbyModal.hidden = true;
+  }
+
+  function serializeStateForFirebase(extraEvent = null) {
+    const seq = extraEvent ? (state.eventSeq || 0) + 1 : state.eventSeq || 0;
+    state.eventSeq = seq;
+    return {
+      settings: { ...settings },
+      round: state.round,
+      phase: state.phase,
+      players: state.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        isHuman: p.isHuman,
+        joined: p.joined,
+        coins: p.coins,
+        hand: p.hand || [],
+        playsCount: p.playsCount || 0,
+        bombsPlayed: p.bombsPlayed || 0,
+      })),
+      bottom: state.bottom || [],
+      landlordIndex: state.landlordIndex,
+      currentTurn: state.currentTurn,
+      bidStarter: state.bidStarter,
+      bidStep: state.bidStep,
+      bidCalledBy: state.bidCalledBy,
+      bidPassed: state.bidPassed,
+      grabCount: state.grabCount,
+      bombMult: state.bombMult,
+      springMult: state.springMult,
+      springLabel: state.springLabel,
+      roundMaxChain: state.roundMaxChain,
+      matchMaxMult: state.matchMaxMult,
+      matchTotalBombs: state.matchTotalBombs,
+      lastPlay: state.lastPlay,
+      lastPlayer: state.lastPlayer,
+      passCount: state.passCount,
+      playedCardsGlobal: state.playedCardsGlobal || [],
+      lastRoundDeltas: state.lastRoundDeltas || [0, 0, 0],
+      lastWinner: state.lastWinner,
+      eventSeq: seq,
+      lastEvent: extraEvent ? { ...extraEvent, seq } : null,
+      updatedAt: Date.now(),
+    };
+  }
+
+  function pushOnlineState(extraEvent = null) {
+    if (!online.active || !online.ref) return;
+    online.ref.set(serializeStateForFirebase(extraEvent)).catch((err) => {
+      el.phaseBanner.textContent = `連線同步失敗：${err.message || err}`;
+    });
+  }
+
+  function createOnlineRoom() {
+    const db = Auth ? Auth.getDb() : null;
+    if (!db) {
+      alert("Firebase 尚未連線，請確認網路狀態或使用 1 人單機模式。");
+      return;
+    }
+    detachOnline();
+    let code = "";
+    for (let i = 0; i < 5; i++) code += ROOM_ALPHA[Math.floor(Math.random() * ROOM_ALPHA.length)];
+
+    const hostName = getMyDisplayName();
+    const humanCount = settings.humanCount; // 2 or 3
+    const players = [
+      { id: 0, name: hostName, isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 1, name: "等待玩家 2 加入…", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      humanCount === 3
+        ? { id: 2, name: "等待玩家 3 加入…", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 }
+        : { id: 2, name: "AI 旺角雀聖", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+    ];
+
+    state.inMatch = true;
+    state.round = 0;
+    state.phase = "lobby";
+    state.players = players;
+    state.matchMaxMult = 2;
+    state.matchTotalBombs = 0;
+    state.eventSeq = 0;
+
+    online.active = true;
+    online.roomCode = code;
+    online.mySeat = 0;
+    online.ref = db.ref(`doudizhu_rooms/${code}`);
+
+    pushOnlineState();
+    subscribeOnlineRoom();
+  }
+
+  async function joinOnlineRoom(rawCode) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (code.length !== 5) {
+      alert("請輸入正確的 5 位數房間號碼！");
+      return;
+    }
+    const db = Auth ? Auth.getDb() : null;
+    if (!db) {
+      alert("Firebase 無法連線，請檢查網路狀態。");
+      return;
+    }
+    const ref = db.ref(`doudizhu_rooms/${code}`);
+    let assignedSeat = -1;
+    let errorReason = "";
+    const myName = getMyDisplayName();
+
+    try {
+      const res = await ref.transaction((cur) => {
+        if (!cur) {
+          errorReason = "找不到此房間，請確認房號是否正確。";
+          return cur;
+        }
+        const players = cur.players || [];
+        // 若同名重連則取回原座位
+        const sameIdx = players.findIndex((p) => p.isHuman && p.joined && p.name === myName);
+        if (sameIdx >= 0) {
+          assignedSeat = sameIdx;
+          return cur;
+        }
+        const openIdx = players.findIndex((p) => p.isHuman && !p.joined);
+        if (openIdx === -1) {
+          errorReason = "此房間已滿！";
+          return;
+        }
+        players[openIdx].joined = true;
+        players[openIdx].name = myName === "你（連炸高手）" ? `玩家 ${openIdx + 1}` : myName;
+        assignedSeat = openIdx;
+        cur.players = players;
+        return cur;
+      });
+
+      if (!res.committed || assignedSeat < 0) {
+        alert(errorReason || "加入房間失敗，請再試一次。");
+        return;
+      }
+
+      detachOnline();
+      online.active = true;
+      online.roomCode = code;
+      online.mySeat = assignedSeat;
+      online.ref = ref;
+      el.setupModal.hidden = true;
+      subscribeOnlineRoom();
+    } catch (err) {
+      alert(`加入房間失敗：${err.message || err}`);
+    }
+  }
+
+  function subscribeOnlineRoom() {
+    if (!online.ref) return;
+    online.ref.on("value", (snap) => {
+      const data = snap.val();
+      if (!data) {
+        detachOnline();
+        el.setupModal.hidden = false;
+        return;
+      }
+      applyRemoteState(data);
+    });
+  }
+
+  function applyRemoteState(data) {
+    clearTimers();
+    if (data.settings) settings = { ...settings, ...data.settings };
+    state.inMatch = true;
+    state.round = data.round || 0;
+    state.phase = data.phase || "lobby";
+    state.players = (data.players || []).map((p, idx) => ({
+      id: idx,
+      name: p.name || `玩家 ${idx + 1}`,
+      isHuman: Boolean(p.isHuman),
+      joined: Boolean(p.joined),
+      coins: Number(p.coins || 0),
+      hand: p.hand ? Object.values(p.hand) : [],
+      playsCount: Number(p.playsCount || 0),
+      bombsPlayed: Number(p.bombsPlayed || 0),
+    }));
+    state.bottom = data.bottom ? Object.values(data.bottom) : [];
+    state.landlordIndex = data.landlordIndex ?? -1;
+    state.currentTurn = data.currentTurn ?? 0;
+    state.bidStarter = data.bidStarter ?? 0;
+    state.bidStep = data.bidStep ?? 0;
+    state.bidCalledBy = data.bidCalledBy ?? -1;
+    state.bidPassed = data.bidPassed ? Object.values(data.bidPassed) : [false, false, false];
+    state.grabCount = data.grabCount || 0;
+    state.bombMult = data.bombMult || 1;
+    state.springMult = data.springMult || 1;
+    state.springLabel = data.springLabel || "";
+    state.roundMaxChain = data.roundMaxChain || 0;
+    state.matchMaxMult = data.matchMaxMult || 2;
+    state.matchTotalBombs = data.matchTotalBombs || 0;
+    state.lastPlay = data.lastPlay
+      ? { cards: Object.values(data.lastPlay.cards || []), info: data.lastPlay.info }
+      : null;
+    state.lastPlayer = data.lastPlayer ?? -1;
+    state.passCount = data.passCount || 0;
+    state.playedCardsGlobal = data.playedCardsGlobal ? Object.values(data.playedCardsGlobal) : [];
+    state.lastRoundDeltas = data.lastRoundDeltas ? Object.values(data.lastRoundDeltas) : [0, 0, 0];
+    state.lastWinner = data.lastWinner ?? -1;
+    state.eventSeq = data.eventSeq || 0;
+
+    // 處理最新廣播事件（特效、音效、廣東話語音、吹水對白）
+    const ev = data.lastEvent;
+    if (ev && ev.seq > online.lastEventSeq) {
+      online.lastEventSeq = ev.seq;
+      if (ev.type === "play" && ev.info) {
+        triggerPlayAudioAndFx(ev.info);
+        renderPlayedBySeat(ev.by, ev.cards || []);
+      } else if (ev.type === "pass") {
+        SND.playPass();
+        SND.speakCantonese("過", false);
+        showBubbleBySeat(ev.by, "不出");
+        const slot = seatToSlot(ev.by);
+        document.getElementById(`played-${slot}`).innerHTML = "";
+      } else if (ev.type === "bid") {
+        if (ev.want) {
+          SND.playCard();
+          SND.speakCantonese(ev.isGrab ? "搶地主！" : "叫地主！", true);
+          showBubbleBySeat(ev.by, ev.isGrab ? "搶地主！×2" : "叫地主！");
+        } else {
+          SND.playPass();
+          SND.speakCantonese(ev.isGrab ? "唔搶" : "唔叫", false);
+          showBubbleBySeat(ev.by, ev.isGrab ? "不搶" : "不叫");
+        }
+      } else if (ev.type === "taunt" && TAUNT_LINES[ev.tauntIdx]) {
+        const line = TAUNT_LINES[ev.tauntIdx];
+        showBubbleBySeat(ev.by, line.text);
+        SND.speakCantonese(line.ttsText || line.text, line.opts);
+      } else if (ev.type === "new_round") {
+        clearAllPlayedZones();
+        state.selectedIds.clear();
+      }
+    }
+
+    // 大廳階段
+    if (state.phase === "lobby") {
+      renderLobbyModal();
+      // 房主檢測全員入齊後自動發牌開局
+      if (online.mySeat === 0 && state.players.every((p) => p.joined)) {
+        state.aiTimeoutId = setTimeout(() => startNextRound(), 600);
+      }
+      return;
+    }
+
+    el.lobbyModal.hidden = true;
+    renderHud();
+    renderPlayers();
+    renderBottomCards(state.landlordIndex >= 0);
+    renderHandTray();
+    renderCardCounter();
+
+    if (state.phase === "bidding") {
+      el.resultModal.hidden = true;
+      el.autoPlayBtn.hidden = true;
+      el.phaseBanner.textContent = `叫牌階段：輪到 ${state.players[state.currentTurn].name}`;
+      if (state.currentTurn === mySeat()) {
+        renderBiddingButtons();
+        startTurnCountdown(mySeat(), () => handleBidAction(mySeat(), false));
+      } else {
+        el.actionButtons.innerHTML = "";
+        hideAllTurnPills();
+        showTurnPill(seatToSlot(state.currentTurn), true);
+        // 房主負責執行 AI 座位叫牌
+        if (online.mySeat === 0 && !state.players[state.currentTurn].isHuman) {
+          const key = `bid-${state.round}-${state.bidStep}`;
+          if (online.aiScheduledKey !== key) {
+            online.aiScheduledKey = key;
+            state.aiTimeoutId = setTimeout(() => {
+              const want = AI.decideBid(state.players[state.currentTurn].hand, state.bidCalledBy >= 0 ? 1 : 0);
+              handleBidAction(state.currentTurn, want);
+            }, 800);
+          }
+        }
+      }
+      return;
+    }
+
+    if (state.phase === "playing") {
+      el.resultModal.hidden = true;
+      el.autoPlayBtn.hidden = false;
+      const isLeading = state.lastPlay === null || state.lastPlayer === state.currentTurn;
+      if (isLeading && state.passCount >= 2) clearAllPlayedZones();
+
+      if (state.lastPlay && state.lastPlayer >= 0) {
+        renderPlayedBySeat(state.lastPlayer, state.lastPlay.cards);
+      }
+      el.phaseBanner.textContent =
+        state.currentTurn === mySeat()
+          ? "輪到你出牌！"
+          : `等待 ${state.players[state.currentTurn].name} 出牌…`;
+
+      if (state.currentTurn === mySeat() && !state.autoPlay) {
+        state.hintList = AI.getHintList(
+          state.players[mySeat()].hand,
+          isLeading ? null : state.lastPlay.info,
+          { allowComboChainBomb: true }
+        );
+        state.hintCursor = 0;
+        renderPlayButtons(isLeading);
+        startTurnCountdown(mySeat(), () => handleTimeoutHumanPlay(isLeading));
+      } else {
+        el.actionButtons.innerHTML = "";
+        hideAllTurnPills();
+        if (state.currentTurn !== mySeat()) showTurnPill(seatToSlot(state.currentTurn), true);
+
+        const shouldRunAuto =
+          (state.currentTurn === mySeat() && state.autoPlay) ||
+          (online.mySeat === 0 && !state.players[state.currentTurn].isHuman);
+        if (shouldRunAuto) {
+          const key = `play-${state.round}-${state.eventSeq}`;
+          if (online.aiScheduledKey !== key) {
+            online.aiScheduledKey = key;
+            state.aiTimeoutId = setTimeout(() => {
+              const chosen = AI.chooseAiPlay(state.players[state.currentTurn].hand, {
+                lastPlay: isLeading ? null : state.lastPlay,
+                lastPlayer: state.lastPlayer,
+                currentPlayer: state.currentTurn,
+                landlordIndex: state.landlordIndex,
+                players: state.players,
+                options: { allowComboChainBomb: true },
+              });
+              if (chosen) executePlay(state.currentTurn, chosen.cards, chosen.info);
+              else executePass(state.currentTurn);
+            }, 850);
+          }
+        }
+      }
+      return;
+    }
+
+    if (state.phase === "round_end" || state.phase === "match_end") {
+      el.actionButtons.innerHTML = "";
+      el.autoPlayBtn.hidden = true;
+      hideAllTurnPills();
+      if (online.lastRecordedRound !== state.round) {
+        online.lastRecordedRound = state.round;
+        recordMyDoudizhuOutcome();
+        if (state.springLabel) {
+          showVisualFx("spring", 1400, true);
+          SND.speakCantonese("春天！", true);
+        }
+      }
+      showResultModal();
+    }
+  }
+
+  function renderLobbyModal() {
+    el.lobbyModal.hidden = false;
+    el.lobbyCode.textContent = online.roomCode;
+    el.lobbySeats.innerHTML = state.players
+      .map((p, i) => {
+        const badge = !p.isHuman ? "🤖 AI 補位" : p.joined ? "✅ 已加入" : "⏳ 等待加入";
+        return `<div><strong>座位 ${i + 1}：</strong>${p.name} <span style="float:right;color:#fde68a">${badge}</span></div>`;
+      })
+      .join("");
+  }
+
+  // --- 單機 / 房主開局 ---
+  function startNewMatch() {
+    clearTimers();
+    if (settings.humanCount > 1) {
+      createOnlineRoom();
+      return;
+    }
+    detachOnline();
+    state.inMatch = true;
+    state.round = 0;
+    state.matchMaxMult = 2;
+    state.matchTotalBombs = 0;
+    state.players = [
+      { id: 0, name: getMyDisplayName(), isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 1, name: "銅鑼灣地主", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 2, name: "旺角雀聖", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+    ];
+    startNextRound();
+  }
+
+  function startNextRound() {
+    clearTimers();
+    el.resultModal.hidden = true;
+    state.round++;
+    state.phase = "bidding";
+    state.landlordIndex = -1;
+    state.bidStarter = (state.round - 1) % 3;
+    state.currentTurn = state.bidStarter;
+    state.bidStep = 0;
+    state.bidCalledBy = -1;
+    state.bidPassed = [false, false, false];
+    state.grabCount = 0;
+    state.bombMult = 1;
+    state.springMult = 1;
+    state.springLabel = "";
+    state.roundMaxChain = 0;
+    state.lastPlay = null;
+    state.lastPlayer = -1;
+    state.passCount = 0;
+    state.selectedIds.clear();
+    state.hintList = [];
+    state.hintCursor = 0;
+    state.autoPlay = false;
+    state.playedCardsGlobal = [];
+    el.autoPlayBtn.hidden = true;
+    el.autoPlayBtn.classList.remove("active");
+    el.autoPlayBtn.textContent = "託管：關";
+
+    const dealt = E.dealDeck();
+    for (let i = 0; i < 3; i++) {
+      state.players[i].hand = dealt.hands[i];
+      state.players[i].playsCount = 0;
+      state.players[i].bombsPlayed = 0;
+    }
+    state.bottom = dealt.bottom;
+    clearAllPlayedZones();
+
+    if (online.active) {
+      pushOnlineState({ type: "new_round", by: 0 });
+      return;
+    }
+
+    renderBottomCards(false);
+    renderPlayers();
+    renderHandTray();
+    renderCardCounter();
+    renderHud();
+    el.phaseBanner.textContent = "歡樂連炸叫牌階段：請選擇叫地主或搶地主！";
+    runLocalBiddingTurn();
+  }
+
+  // --- 叫地主 / 搶地主 ---
+  function runLocalBiddingTurn() {
+    clearTimers();
+    const idx = state.currentTurn;
+    renderPlayers();
+    renderHud();
+
+    if (state.bidStep >= 4 || (state.bidCalledBy >= 0 && state.bidStep >= 3 && state.bidPassed[idx])) {
+      finalizeLandlord();
+      return;
+    }
+    if (state.bidPassed[idx]) {
+      state.bidStep++;
+      state.currentTurn = (state.currentTurn + 1) % 3;
+      runLocalBiddingTurn();
+      return;
+    }
+
+    if (idx === 0) {
+      renderBiddingButtons();
+      startTurnCountdown(0, () => handleBidAction(0, false));
+    } else {
+      el.actionButtons.innerHTML = "";
+      el.timer0.hidden = true;
+      showTurnPill(seatToSlot(idx), true);
+      state.aiTimeoutId = setTimeout(() => {
+        const want = AI.decideBid(state.players[idx].hand, state.bidCalledBy >= 0 ? 1 : 0);
+        handleBidAction(idx, want);
+      }, 750);
+    }
+  }
+
+  function renderBiddingButtons() {
+    el.actionButtons.innerHTML = "";
+    const hasCaller = state.bidCalledBy >= 0;
+
+    const yesBtn = document.createElement("button");
+    yesBtn.className = "game-btn btn-play";
+    yesBtn.textContent = hasCaller ? "搶地主 (×2)" : "叫地主";
+    yesBtn.onclick = () => handleBidAction(mySeat(), true);
+
+    const noBtn = document.createElement("button");
+    noBtn.className = "game-btn btn-pass";
+    noBtn.textContent = hasCaller ? "不搶" : "不叫";
+    noBtn.onclick = () => handleBidAction(mySeat(), false);
+
+    el.actionButtons.appendChild(yesBtn);
+    el.actionButtons.appendChild(noBtn);
+  }
+
+  function handleBidAction(idx, want) {
+    clearTimers();
+    hideAllTurnPills();
+    const isGrab = state.bidCalledBy >= 0;
+    if (want) {
+      state.bidCalledBy = idx;
+      if (isGrab) state.grabCount++;
+      if (!online.active) {
+        SND.playCard();
+        showBubbleBySeat(idx, isGrab ? "搶地主！×2" : "叫地主！");
+        SND.speakCantonese(isGrab ? "搶地主！" : "叫地主！", true);
+      }
+    } else {
+      state.bidPassed[idx] = true;
+      if (!online.active) {
+        SND.playPass();
+        showBubbleBySeat(idx, isGrab ? "不搶" : "不叫");
+        SND.speakCantonese(isGrab ? "唔搶" : "唔叫", false);
+      }
+    }
+
+    state.bidStep++;
+    const activeCount = state.bidPassed.filter((x) => !x).length;
+
+    if (state.bidCalledBy === -1 && activeCount === 0) {
+      el.phaseBanner.textContent = "三家皆不叫地主，正在重新發牌⋯";
+      state.round--;
+      if (online.active) {
+        startNextRound();
+      } else {
+        state.aiTimeoutId = setTimeout(() => startNextRound(), 950);
+      }
+      return;
+    }
+
+    if ((state.bidCalledBy >= 0 && activeCount === 1) || state.bidStep >= 4) {
+      finalizeLandlord({ type: "bid", by: idx, want, isGrab });
+      return;
+    }
+
+    let nextTurn = (idx + 1) % 3;
+    while (state.bidPassed[nextTurn] && nextTurn !== idx) {
+      state.bidStep++;
+      nextTurn = (nextTurn + 1) % 3;
+    }
+    state.currentTurn = nextTurn;
+
+    if (online.active) {
+      pushOnlineState({ type: "bid", by: idx, want, isGrab });
+    } else {
+      runLocalBiddingTurn();
+    }
+  }
+
+  function finalizeLandlord(triggerEvent = null) {
+    clearTimers();
+    hideAllTurnPills();
+    state.landlordIndex = state.bidCalledBy;
+    const ll = state.players[state.landlordIndex];
+    ll.hand = E.sortCards([...ll.hand, ...state.bottom]);
+
+    clearAllPlayedZones();
+    state.phase = "playing";
+    state.currentTurn = state.landlordIndex;
+    state.lastPlay = null;
+    state.lastPlayer = -1;
+    state.passCount = 0;
+
+    if (online.active) {
+      pushOnlineState(triggerEvent);
+      return;
+    }
+
+    renderBottomCards(true);
+    renderPlayers();
+    renderHandTray();
+    renderCardCounter();
+    renderHud();
+    el.autoPlayBtn.hidden = false;
+    el.phaseBanner.textContent = `${ll.name} 成為地主！開局即打，金黃牌為炸彈／連炸！`;
+    state.aiTimeoutId = setTimeout(() => runLocalPlayTurn(), 650);
+  }
+
+  // --- 出牌階段 ---
+  function runLocalPlayTurn() {
+    clearTimers();
+    hideAllTurnPills();
+    renderPlayers();
+    renderHud();
+
+    const idx = state.currentTurn;
+    const isLeading = state.lastPlay === null || state.lastPlayer === idx;
+    if (isLeading) {
+      state.lastPlay = null;
+      state.passCount = 0;
+      clearAllPlayedZones();
+    }
+
+    if (idx === 0 && !state.autoPlay) {
+      state.hintList = AI.getHintList(
+        state.players[0].hand,
+        state.lastPlay ? state.lastPlay.info : null,
+        { allowComboChainBomb: true }
+      );
+      state.hintCursor = 0;
+      renderPlayButtons(isLeading);
+      startTurnCountdown(0, () => handleTimeoutHumanPlay(isLeading));
+    } else {
+      el.actionButtons.innerHTML = "";
+      el.timer0.hidden = true;
+      if (idx > 0) showTurnPill(seatToSlot(idx), true);
+      state.aiTimeoutId = setTimeout(() => {
+        const chosen = AI.chooseAiPlay(state.players[idx].hand, {
+          lastPlay: state.lastPlay,
+          lastPlayer: state.lastPlayer,
+          currentPlayer: idx,
+          landlordIndex: state.landlordIndex,
+          players: state.players,
+          options: { allowComboChainBomb: true },
+        });
+        if (chosen) executePlay(idx, chosen.cards, chosen.info);
+        else executePass(idx);
+      }, idx === 0 ? 450 : 900);
+    }
+  }
+
+  function renderPlayButtons(isLeading) {
+    el.actionButtons.innerHTML = "";
+
+    if (!isLeading) {
+      const passBtn = document.createElement("button");
+      passBtn.className = "game-btn btn-pass";
+      passBtn.textContent = "不出";
+      passBtn.onclick = () => executePass(mySeat());
+      el.actionButtons.appendChild(passBtn);
+    }
+
+    const hintBtn = document.createElement("button");
+    hintBtn.className = "game-btn btn-hint";
+    hintBtn.textContent = state.hintList.length > 0 ? "提示" : "要不起";
+    hintBtn.onclick = () => {
+      if (state.hintList.length === 0) {
+        if (!isLeading) executePass(mySeat());
+        return;
+      }
+      const pick = state.hintList[state.hintCursor % state.hintList.length];
+      state.hintCursor++;
+      state.selectedIds = new Set(pick.cards.map((c) => c.id));
+      SND.playSelect();
+      renderHandTray();
+      updatePlayButtonState();
+    };
+    el.actionButtons.appendChild(hintBtn);
+
+    const clearBtn = document.createElement("button");
+    clearBtn.className = "game-btn btn-pass";
+    clearBtn.textContent = "重選";
+    clearBtn.onclick = () => {
+      state.selectedIds.clear();
+      renderHandTray();
+      updatePlayButtonState();
+    };
+    el.actionButtons.appendChild(clearBtn);
+
+    const playBtn = document.createElement("button");
+    playBtn.id = "play-submit-btn";
+    playBtn.className = "game-btn btn-play";
+    playBtn.textContent = "出牌";
+    playBtn.onclick = () => {
+      const seat = mySeat();
+      const selected = state.players[seat].hand.filter((c) => state.selectedIds.has(c.id));
+      const info = E.analyzeHand(selected, { allowComboChainBomb: true });
+      const target = isLeading ? null : state.lastPlay.info;
+      if (!info || !E.canBeat(info, target)) {
+        el.phaseBanner.textContent = "所選牌型不合法或無法壓過上家！";
+        return;
+      }
+      executePlay(seat, E.sortCards(selected), info);
+    };
+    el.actionButtons.appendChild(playBtn);
+    updatePlayButtonState();
+  }
+
+  function updatePlayButtonState() {
+    const btn = document.getElementById("play-submit-btn");
+    if (!btn) return;
+    const seat = mySeat();
+    const selected = (state.players[seat].hand || []).filter((c) => state.selectedIds.has(c.id));
+    const info = E.analyzeHand(selected, { allowComboChainBomb: true });
+    const isLeading = state.lastPlay === null || state.lastPlayer === seat;
+    const target = isLeading ? null : state.lastPlay.info;
+    const valid = Boolean(info && E.canBeat(info, target));
+    btn.disabled = !valid;
+    btn.textContent = info ? `出牌（${info.label}）` : "出牌";
+  }
+
+  function handleTimeoutHumanPlay(isLeading) {
+    const seat = mySeat();
+    if (isLeading) {
+      const move = AI.chooseAiPlay(state.players[seat].hand, {
+        lastPlay: null,
+        lastPlayer: -1,
+        currentPlayer: seat,
+        landlordIndex: state.landlordIndex,
+        players: state.players,
+        options: { allowComboChainBomb: true },
+      });
+      if (move) executePlay(seat, move.cards, move.info);
+    } else {
+      executePass(seat);
+    }
+  }
+
+  function executePlay(playerIdx, cards, info) {
+    clearTimers();
+    hideAllTurnPills();
+    const p = state.players[playerIdx];
+    const cardIdSet = new Set(cards.map((c) => c.id));
+    p.hand = p.hand.filter((c) => !cardIdSet.has(c.id));
+    p.playsCount++;
+    state.playedCardsGlobal.push(...cards);
+
+    if (playerIdx === mySeat()) {
+      state.selectedIds.clear();
+    }
+
+    const isBombLike = info.type === "bomb" || info.type === "chain_bomb" || info.type === "rocket";
+    if (isBombLike) {
+      p.bombsPlayed++;
+      state.matchTotalBombs++;
+      const bombPower = info.type === "chain_bomb" ? Math.min(info.bombCount, 5) : 1;
+      state.bombMult *= Math.pow(2, bombPower);
+      if (info.type === "chain_bomb") {
+        state.roundMaxChain = Math.max(state.roundMaxChain, Math.min(info.bombCount, 5));
+      }
+    }
+
+    state.lastPlay = { cards, info };
+    state.lastPlayer = playerIdx;
+    state.passCount = 0;
+
+    if (p.hand.length === 0) {
+      finishRound(playerIdx, { type: "play", by: playerIdx, cards, info });
+      return;
+    }
+
+    state.currentTurn = (playerIdx + 1) % 3;
+
+    if (online.active) {
+      pushOnlineState({ type: "play", by: playerIdx, cards, info });
+      return;
+    }
+
+    renderHandTray();
+    renderPlayedBySeat(playerIdx, cards);
+    renderCardCounter();
+    triggerPlayAudioAndFx(info);
+    renderPlayers();
+    renderHud();
+    el.phaseBanner.textContent = `${p.name} 打出：${info.label}`;
+    if (p.hand.length === 1) showBubbleBySeat(playerIdx, "只剩 1 張！");
+    else if (p.hand.length === 2) showBubbleBySeat(playerIdx, "只剩 2 張！");
+    runLocalPlayTurn();
+  }
+
+  function executePass(playerIdx) {
+    clearTimers();
+    hideAllTurnPills();
+    if (playerIdx === mySeat()) state.selectedIds.clear();
+    state.passCount++;
+    if (state.passCount >= 2) {
+      state.lastPlay = null;
+    }
+    state.currentTurn = (playerIdx + 1) % 3;
+
+    if (online.active) {
+      pushOnlineState({ type: "pass", by: playerIdx });
+      return;
+    }
+
+    SND.playPass();
+    SND.speakCantonese("過", false);
+    renderHandTray();
+    showBubbleBySeat(playerIdx, "不出");
+    document.getElementById(`played-${seatToSlot(playerIdx)}`).innerHTML = "";
+    runLocalPlayTurn();
+  }
+
+  // --- 倒數計時 ---
+  function startTurnCountdown(playerIdx, onExpire, overrideSeconds = null) {
+    const limit = overrideSeconds !== null ? overrideSeconds : settings.turnTimer;
+    if (limit <= 0) {
+      el.timer0.hidden = true;
+      return;
+    }
+    state.turnSecondsLeft = limit;
+    el.timer0.hidden = false;
+    el.timer0.classList.remove("urgent");
+    el.timer0Text.textContent = String(state.turnSecondsLeft);
+
+    state.turnIntervalId = setInterval(() => {
+      state.turnSecondsLeft--;
+      el.timer0Text.textContent = String(Math.max(0, state.turnSecondsLeft));
+      if (state.turnSecondsLeft <= 5 && state.turnSecondsLeft > 0) {
+        el.timer0.classList.add("urgent");
+        SND.playTick();
+      }
+      if (state.turnSecondsLeft <= 0) {
+        clearTimers();
+        el.timer0.hidden = true;
+        onExpire();
+      }
+    }, 1000);
+  }
+
+  function showTurnPill(slot, visible) {
+    const pill = document.getElementById(`timer-${slot}`);
+    if (!pill) return;
+    pill.hidden = !visible;
+    if (visible) pill.textContent = settings.turnTimer > 0 ? `${settings.turnTimer}秒思考中` : "思考中";
+  }
+
+  function hideAllTurnPills() {
+    el.timer0.hidden = true;
+    for (let s = 1; s <= 2; s++) showTurnPill(s, false);
+  }
+
+  // --- 結算與帳號戰績寫入 ---
+  function recordMyDoudizhuOutcome() {
+    if (!Auth || !Auth.getCurrentUsername()) return;
+    const seat = mySeat();
+    const llIdx = state.landlordIndex;
+    const landlordWon = state.lastWinner === llIdx;
+    const iWon = seat === llIdx ? landlordWon : !landlordWon;
+    const delta = state.lastRoundDeltas[seat] || 0;
+    const finalMult = getPublicMultiplier(true);
+    Auth.recordDoudizhuResult({
+      won: iWon,
+      delta,
+      role: seat === llIdx ? "地主" : "農民",
+      mult: finalMult,
+      baseBet: settings.baseBet,
+    });
+  }
+
+  function finishRound(winnerIdx, playEvent = null) {
+    clearTimers();
+    hideAllTurnPills();
+    state.lastWinner = winnerIdx;
+    const llIdx = state.landlordIndex;
+    const landlordWon = winnerIdx === llIdx;
+
+    const farmers = [0, 1, 2].filter((i) => i !== llIdx);
+    const isLandlordSpring = landlordWon && farmers.every((fi) => state.players[fi].playsCount === 0);
+    const isAntiSpring = !landlordWon && state.players[llIdx].playsCount <= 1;
+    if (isLandlordSpring || isAntiSpring) {
+      state.springMult = 3;
+      state.springLabel = "春天 ×3";
+    }
+
+    const finalMult = getPublicMultiplier(true);
+    state.matchMaxMult = Math.max(state.matchMaxMult, finalMult);
+
+    const totalPot = settings.baseBet * finalMult;
+    const farmerShare = totalPot / 2;
+    const deltas = [0, 0, 0];
+    if (landlordWon) {
+      deltas[llIdx] = totalPot;
+      for (const fi of farmers) deltas[fi] = -farmerShare;
+    } else {
+      deltas[llIdx] = -totalPot;
+      for (const fi of farmers) deltas[fi] = farmerShare;
+    }
+
+    state.lastRoundDeltas = deltas;
+    for (let i = 0; i < 3; i++) state.players[i].coins += deltas[i];
+
+    const isLastRound = settings.rounds > 0 && state.round >= settings.rounds;
+    state.phase = isLastRound ? "match_end" : "round_end";
+
+    if (online.active) {
+      pushOnlineState(playEvent);
+      return;
+    }
+
+    if (playEvent && playEvent.info) {
+      renderHandTray();
+      renderPlayedBySeat(playEvent.by, playEvent.cards);
+      triggerPlayAudioAndFx(playEvent.info);
+    }
+    if (state.springLabel) {
+      showVisualFx("spring", 1400, true);
+      SND.speakCantonese("春天！", true);
+    }
+    el.autoPlayBtn.hidden = true;
+    renderPlayers();
+    renderHud();
+    recordMyDoudizhuOutcome();
+    showResultModal();
+  }
+
+  function showResultModal() {
+    const llIdx = state.landlordIndex;
+    const landlordWon = state.lastWinner === llIdx;
+    const finalMult = getPublicMultiplier(true);
+    const totalPot = settings.baseBet * finalMult;
+    const isLastRound = state.phase === "match_end";
+
+    SND.playWin(landlordWon ? llIdx === mySeat() : llIdx !== mySeat());
+
+    el.resultBanner.textContent = landlordWon ? "👑 地主大勝！" : "🌾 農民勝利！";
+    if (state.springLabel) el.resultBanner.textContent += `（${state.springLabel}）`;
+
+    el.resultMeta.textContent =
+      `第 ${state.round}${settings.rounds > 0 ? ` / ${settings.rounds}` : ""} 局 · ` +
+      `底注 ${fmtNum(settings.baseBet)} × 最終倍數 ×${fmtNum(finalMult)} ＝ ${fmtNum(totalPot)}` +
+      (settings.cap === 0 ? "（不封頂）" : `（封頂 ${fmtNum(settings.cap)} 倍）`);
+
+    el.resultTbody.innerHTML = "";
+    for (let i = 0; i < 3; i++) {
+      const p = state.players[i];
+      const d = state.lastRoundDeltas[i] || 0;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${p.name}${i === mySeat() ? "（你）" : ""}</td>
+        <td>${i === llIdx ? "地主" : "農民"}</td>
+        <td class="${d >= 0 ? "win-num" : "lose-num"}">${d >= 0 ? "+" : ""}${fmtNum(d)}</td>
+        <td class="${p.coins > 0 ? "win-num" : p.coins < 0 ? "lose-num" : ""}">${p.coins > 0 ? "+" : ""}${fmtNum(p.coins)}</td>
+      `;
+      el.resultTbody.appendChild(tr);
+    }
+
+    el.resultStats.innerHTML = isLastRound
+      ? `<strong>🏆 全部 ${settings.rounds} 局總結算完成！</strong> 本場最高倍數：<strong>×${fmtNum(state.matchMaxMult)}</strong> · 累計炸彈／連炸次數：<strong>${state.matchTotalBombs} 次</strong>`
+      : `本局最高連炸：<strong>${state.roundMaxChain} 連炸</strong> · 炸彈倍率：<strong>×${fmtNum(state.bombMult)}</strong>` +
+        (state.springLabel ? ` · <strong>${state.springLabel}</strong>` : "");
+
+    el.nextRoundBtn.textContent = isLastRound ? "重新開賽" : "下一局";
+    setTimeout(() => {
+      el.resultModal.hidden = false;
+    }, state.springLabel ? 900 : 350);
+  }
+
+  // --- 倍數明細 ---
+  function openMultModal() {
+    const bidMult = Math.pow(2, state.grabCount);
+    const raw = getPublicMultiplier(false);
+    const capped = getPublicMultiplier(true);
+    const rows = [
+      ["初始倍數", "×2"],
+      [`搶地主次數（${state.grabCount} 次）`, `×${fmtNum(bidMult)}`],
+      ["炸彈／火箭／連炸翻倍（×2～×32）", `×${fmtNum(state.bombMult)}`],
+      ["春天（含反春 ×3）", `×${fmtNum(state.springMult)}`],
+      ["理論總倍數", `×${fmtNum(raw)}`],
+      ["封頂限制", settings.cap === 0 ? "不封頂" : `最高 ${fmtNum(settings.cap)} 倍`],
+      ["實際套用最終倍數", `×${fmtNum(capped)}`],
+    ];
+    el.multBreakdown.innerHTML = rows
+      .map(([k, v]) => `<div class="mult-row"><span>${k}</span><strong>${v}</strong></div>`)
+      .join("");
+    el.multModal.hidden = false;
+  }
+
+  // --- 設定視窗綁定 ---
+  function syncSetupForm() {
+    document.querySelectorAll("#human-chips .chip").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.humans) === settings.humanCount);
+    });
+
+    el.cfgUncapped.checked = settings.cap === 0;
+    el.cfgCapInput.disabled = settings.cap === 0;
+    if (settings.cap > 0) el.cfgCapInput.value = String(settings.cap);
+    document.querySelectorAll("#cap-chips .chip").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.cap) === settings.cap);
+    });
+
+    el.cfgInfiniteRounds.checked = settings.rounds === 0;
+    el.cfgRoundsInput.disabled = settings.rounds === 0;
+    if (settings.rounds > 0) el.cfgRoundsInput.value = String(settings.rounds);
+    document.querySelectorAll("#round-chips .chip").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.rounds) === settings.rounds);
+    });
+
+    el.cfgNoTimer.checked = settings.turnTimer === 0;
+    el.cfgTimerInput.disabled = settings.turnTimer === 0;
+    if (settings.turnTimer > 0) el.cfgTimerInput.value = String(settings.turnTimer);
+    document.querySelectorAll("#timer-chips .chip").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.timer) === settings.turnTimer);
+    });
+
+    el.cfgBaseInput.value = String(settings.baseBet);
+    document.querySelectorAll("#base-chips .chip").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.base) === settings.baseBet);
+    });
+    updateBasePreview();
+    el.closeSetupBtn.hidden = !state.inMatch;
+  }
+
+  function updateBasePreview() {
+    const val = Math.max(1, Math.floor(Number(el.cfgBaseInput.value) || 1));
+    el.basePreview.textContent = `目前底注：${fmtNum(val)}（無本生利從 0 開始，地主獨贏／獨輸全額，農民平分，可無限負錢）`;
+  }
+
+  document.querySelectorAll("#human-chips .chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      settings.humanCount = Number(btn.dataset.humans) || 1;
+      document.querySelectorAll("#human-chips .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  if (el.joinRoomBtn && el.joinCodeInput) {
+    el.joinRoomBtn.addEventListener("click", () => joinOnlineRoom(el.joinCodeInput.value));
+  }
+
+  if (el.leaveLobbyBtn) {
+    el.leaveLobbyBtn.addEventListener("click", () => {
+      if (online.active && online.mySeat === 0 && online.ref) {
+        online.ref.remove().catch(() => {});
+      }
+      detachOnline();
+      el.setupModal.hidden = false;
+    });
+  }
+
+  document.querySelectorAll("#cap-chips .chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cap = Number(btn.dataset.cap);
+      el.cfgUncapped.checked = cap === 0;
+      el.cfgCapInput.disabled = cap === 0;
+      if (cap > 0) el.cfgCapInput.value = String(cap);
+      document.querySelectorAll("#cap-chips .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  el.cfgUncapped.addEventListener("change", () => {
+    el.cfgCapInput.disabled = el.cfgUncapped.checked;
+    document.querySelectorAll("#cap-chips .chip").forEach((c) => {
+      c.classList.toggle("active", el.cfgUncapped.checked && Number(c.dataset.cap) === 0);
+    });
+  });
+
+  el.cfgCapInput.addEventListener("input", () => {
+    document.querySelectorAll("#cap-chips .chip").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.cap) === Number(el.cfgCapInput.value));
+    });
+  });
+
+  document.querySelectorAll("#round-chips .chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const r = Number(btn.dataset.rounds);
+      el.cfgInfiniteRounds.checked = r === 0;
+      el.cfgRoundsInput.disabled = r === 0;
+      if (r > 0) el.cfgRoundsInput.value = String(r);
+      document.querySelectorAll("#round-chips .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  el.cfgInfiniteRounds.addEventListener("change", () => {
+    el.cfgRoundsInput.disabled = el.cfgInfiniteRounds.checked;
+    document.querySelectorAll("#round-chips .chip").forEach((c) => {
+      c.classList.toggle("active", el.cfgInfiniteRounds.checked && Number(c.dataset.rounds) === 0);
+    });
+  });
+
+  document.querySelectorAll("#timer-chips .chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const t = Number(btn.dataset.timer);
+      el.cfgNoTimer.checked = t === 0;
+      el.cfgTimerInput.disabled = t === 0;
+      if (t > 0) el.cfgTimerInput.value = String(t);
+      document.querySelectorAll("#timer-chips .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  el.cfgNoTimer.addEventListener("change", () => {
+    el.cfgTimerInput.disabled = el.cfgNoTimer.checked;
+    document.querySelectorAll("#timer-chips .chip").forEach((c) => {
+      c.classList.toggle("active", el.cfgNoTimer.checked && Number(c.dataset.timer) === 0);
+    });
+  });
+
+  document.querySelectorAll("#base-chips .chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      el.cfgBaseInput.value = btn.dataset.base;
+      document.querySelectorAll("#base-chips .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      updateBasePreview();
+    });
+  });
+
+  el.cfgBaseInput.addEventListener("input", () => {
+    document.querySelectorAll("#base-chips .chip").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.base) === Number(el.cfgBaseInput.value));
+    });
+    updateBasePreview();
+  });
+
+  el.setupForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    settings.cap = el.cfgUncapped.checked ? 0 : Math.max(2, Math.floor(Number(el.cfgCapInput.value) || 2));
+    settings.rounds = el.cfgInfiniteRounds.checked ? 0 : Math.max(1, Math.floor(Number(el.cfgRoundsInput.value) || 6));
+    settings.turnTimer = el.cfgNoTimer.checked ? 0 : Math.max(3, Math.floor(Number(el.cfgTimerInput.value) || 20));
+    settings.baseBet = Math.max(1, Math.floor(Number(el.cfgBaseInput.value) || 1000));
+    saveSettings();
+    el.setupModal.hidden = true;
+    startNewMatch();
+  });
+
+  el.rulesBtn.addEventListener("click", () => {
+    syncSetupForm();
+    el.setupModal.hidden = false;
+  });
+  el.closeSetupBtn.addEventListener("click", () => {
+    el.setupModal.hidden = true;
+  });
+  el.restartMatchBtn.addEventListener("click", () => {
+    syncSetupForm();
+    el.setupModal.hidden = false;
+  });
+  el.multDetailBtn.addEventListener("click", openMultModal);
+  el.closeMultBtn.addEventListener("click", () => {
+    el.multModal.hidden = true;
+  });
+  el.counterToggleBtn.addEventListener("click", () => {
+    el.cardCounter.hidden = !el.cardCounter.hidden;
+  });
+  el.closeCounterBtn.addEventListener("click", () => {
+    el.cardCounter.hidden = true;
+  });
+  el.soundToggleBtn.addEventListener("click", () => {
+    const nextMuted = !SND.isMuted();
+    SND.setMuted(nextMuted);
+    el.soundToggleBtn.textContent = nextMuted ? "音效語音：關" : "音效語音：開";
+  });
+  el.autoPlayBtn.addEventListener("click", () => {
+    state.autoPlay = !state.autoPlay;
+    el.autoPlayBtn.classList.toggle("active", state.autoPlay);
+    el.autoPlayBtn.textContent = state.autoPlay ? "託管：開" : "託管：關";
+    if (state.autoPlay && state.phase === "playing" && state.currentTurn === mySeat()) {
+      if (online.active) applyRemoteState(serializeStateForFirebase());
+      else runLocalPlayTurn();
+    }
+  });
+  el.nextRoundBtn.addEventListener("click", () => {
+    if (state.phase === "match_end") {
+      if (online.active) {
+        state.round = 0;
+        state.players.forEach((p) => { p.coins = 0; });
+        startNextRound();
+      } else {
+        startNewMatch();
+      }
+    } else {
+      startNextRound();
+    }
+  });
+  el.resultSettingsBtn.addEventListener("click", () => {
+    el.resultModal.hidden = true;
+    syncSetupForm();
+    el.setupModal.hidden = false;
+  });
+
+  // 特效預覽面板
+  const fxPreviewToggleBtn = document.getElementById("fx-preview-toggle-btn");
+  const fxPreviewPanel = document.getElementById("fx-preview-panel");
+  const closeFxPreviewBtn = document.getElementById("close-fx-preview-btn");
+
+  function previewFx(type) {
+    const map = {
+      rocket: { ms: 1350, shake: true, say: "火箭！", sfx: () => SND.playRocket() },
+      chain2: { ms: 1250, shake: true, say: "雙炮齊響！", sfx: () => SND.playChain2() },
+      chain3: { ms: 1350, shake: true, say: "三羊開泰！", sfx: () => SND.playChain3() },
+      chain4: { ms: 1400, shake: true, say: "四海昇平！", sfx: () => SND.playChain4() },
+      chain5: { ms: 1500, shake: true, say: "五嶽獨尊！", sfx: () => SND.playChain5() },
+      airplane: { ms: 1100, shake: false, say: "飛機！", sfx: () => SND.playAirplane() },
+      double_seq: { ms: 950, shake: false, say: "連對！", sfx: () => SND.playDoubleSeq() },
+      spring: { ms: 1400, shake: true, say: "春天！", sfx: () => SND.playWin(true) },
+    };
+    const cfg = map[type];
+    if (!cfg) return;
+    cfg.sfx();
+    showVisualFx(type, cfg.ms, cfg.shake);
+    SND.speakCantonese(cfg.say, true);
+  }
+  global.previewFx = previewFx;
+
+  ["./assets/fx_chain3.jpg", "./assets/fx_chain4.jpg", "./assets/fx_chain5.jpg"].forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
+
+  if (fxPreviewToggleBtn && fxPreviewPanel) {
+    fxPreviewToggleBtn.addEventListener("click", () => {
+      fxPreviewPanel.hidden = !fxPreviewPanel.hidden;
+    });
+    closeFxPreviewBtn.addEventListener("click", () => {
+      fxPreviewPanel.hidden = true;
+    });
+    fxPreviewPanel.querySelectorAll("[data-fx]").forEach((btn) => {
+      btn.addEventListener("click", () => previewFx(btn.dataset.fx));
+    });
+  }
+
+  // 吹水對白面板（連線模式下同步廣播給同房所有玩家！）
+  const tauntToggleBtn = document.getElementById("taunt-toggle-btn");
+  const tauntPanel = document.getElementById("taunt-panel");
+  const closeTauntBtn = document.getElementById("close-taunt-btn");
+  const tauntList = document.getElementById("taunt-list");
+
+  if (tauntList && tauntPanel && tauntToggleBtn) {
+    TAUNT_LINES.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "taunt-btn";
+      btn.innerHTML = `<span>${idx + 1}. ${item.text}</span><span class="taunt-tone">${item.tag}</span>`;
+      btn.addEventListener("click", () => {
+        if (online.active) {
+          pushOnlineState({ type: "taunt", by: mySeat(), tauntIdx: idx });
+        } else {
+          showBubbleBySeat(0, item.text);
+          SND.speakCantonese(item.ttsText || item.text, item.opts);
+        }
+      });
+      tauntList.appendChild(btn);
+    });
+    tauntToggleBtn.addEventListener("click", () => {
+      tauntPanel.hidden = !tauntPanel.hidden;
+    });
+    closeTauntBtn.addEventListener("click", () => {
+      tauntPanel.hidden = true;
+    });
+  }
+
+  syncSetupForm();
+  renderHud();
+  renderPlayers();
+})(window);
