@@ -18,22 +18,35 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 html, body {
   margin: 0;
+  width: 100%;
   height: 100%;
   height: 100dvh;
   font-family: var(--font);
   color: var(--text);
   background: var(--felt-dark);
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
 }
 
 body {
+  position: fixed;
+  inset: 0;
+}
+
+#appShell {
+  width: 100%;
+  height: 100%;
+  position: relative;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .table-backdrop {
@@ -1281,8 +1294,9 @@ body {
   border-radius: 18px;
   width: 100%;
   max-width: 720px;
-  max-height: 90vh;
+  max-height: 90%;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
 }
 
@@ -1605,10 +1619,10 @@ body {
   .chain-tag { font-size: 0.56rem; padding: 1px 4px; top: -10px; }
 
   .card-counter, .taunt-panel {
-    width: calc(100vw - 20px);
+    width: min(340px, 86%);
     right: 10px;
-    top: 46px;
-    max-height: 62dvh;
+    top: 42px;
+    max-height: 76%;
   }
   .fx-word { font-size: 2.3rem !important; }
   .fx-scene-chain2 .cracker-item { width: 42px; height: 68px; }
@@ -1616,27 +1630,28 @@ body {
   .cfg-block.grid-2 { grid-template-columns: 1fr; }
 }
 
-/* 直向手機專用排版 */
-@media (max-width: 700px) and (orientation: portrait) {
-  .mid-stage {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr;
-    align-items: start;
-  }
-  .center-felt {
-    grid-column: 1 / -1;
-    order: -1;
-    padding: 0.1rem;
-  }
-  .self-bottom {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.25rem;
+/* 觸控裝置鎖定：輸入框 >= 16px 防止 iOS Safari 點擊時自動放大 */
+@media (pointer: coarse) {
+  input, select, textarea {
+    font-size: 16px !important;
   }
 }
 
-/* 橫向手機專用排版（高度小於 500px，即使 Safari 顯示分頁列亦完整呈現手牌） */
-@media (max-height: 500px) {
+/* 偵測到手機直向時，自動強制鎖定旋轉 90° 成為固定尺寸橫向遊戲畫面 */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 920px) {
+  #appShell {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 100dvh;
+    height: 100dvw;
+    transform: translate(-50%, -50%) rotate(90deg);
+    transform-origin: center center;
+  }
+}
+
+/* 橫向手機固定尺寸排版（實體橫向 或 直向自動旋轉鎖定橫向 皆套用） */
+@media (max-height: 500px), (pointer: coarse) and (orientation: portrait) and (max-width: 920px) {
   .hud-bar {
     padding: 0.2rem 0.5rem;
   }

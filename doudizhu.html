@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>連炸 · 開心鬥一番</title>
   <link rel="stylesheet" href="./styles.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -10,6 +10,7 @@
   <script src="./firebase-shared.js"></script>
 </head>
 <body>
+  <div id="appShell">
   <div class="table-backdrop"></div>
 
   <!-- 頂部資訊列 -->
@@ -355,6 +356,7 @@
       </div>
     </div>
   </div>
+  </div><!-- /#appShell -->
 
   <script src="./engine.js"></script>
   <script src="./ai.js"></script>

@@ -2,13 +2,14 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Guess Who 估人物</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="./firebase-shared.js"></script>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}}
 body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",Roboto,sans-serif;background:#14161f;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .top{position:sticky;top:0;z-index:5;background:#1d2030;padding:8px;box-shadow:0 2px 8px #0008}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}

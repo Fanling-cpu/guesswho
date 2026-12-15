@@ -231,4 +231,68 @@
     recordDoudizhuResult,
     recordGuessWhoResult,
   };
+
+  /* 全站防縮放鎖定（防止 iOS/Android 雙擊放大、兩指縮放與誤觸縮放） */
+  (function lockMobileViewport() {
+    const prevent = (e) => e.preventDefault();
+    document.addEventListener("gesturestart", prevent, { passive: false });
+    document.addEventListener("gesturechange", prevent, { passive: false });
+    document.addEventListener("gestureend", prevent, { passive: false });
+
+    document.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
+    let lastTapTime = 0;
+    document.addEventListener(
+      "touchend",
+      (e) => {
+        const target = e.target;
+        if (target && target.closest && target.closest("input, textarea, select, button, a, .card")) {
+          lastTapTime = 0;
+          return;
+        }
+        const now = Date.now();
+        if (now - lastTapTime <= 320) {
+          e.preventDefault();
+        }
+        lastTapTime = now;
+      },
+      { passive: false }
+    );
+
+    /* Android / 支援 Orientation Lock 的手機瀏覽器在進入牌桌頁時嘗試鎖定橫向 */
+    const setupLandscapeLock = () => {
+      const isPhone =
+        window.matchMedia &&
+        window.matchMedia("(pointer: coarse)").matches &&
+        Math.min(window.screen.width, window.screen.height) <= 920;
+
+      if (isPhone && document.getElementById("appShell") !== null) {
+        const tryLockLandscape = () => {
+          try {
+            if (screen.orientation && typeof screen.orientation.lock === "function") {
+              screen.orientation.lock("landscape").catch(() => {});
+            }
+          } catch {
+            /* iOS Safari 不支援原生鎖定，已由 CSS #appShell 自動旋轉 90° 接管 */
+          }
+        };
+        tryLockLandscape();
+        document.addEventListener("pointerdown", tryLockLandscape, { once: true, passive: true });
+      }
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", setupLandscapeLock, { once: true });
+    } else {
+      setupLandscapeLock();
+    }
+  })();
 })(window);
