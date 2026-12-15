@@ -84,10 +84,6 @@
     hudMult: document.getElementById("hud-mult"),
     hudChainTag: document.getElementById("hud-chain-tag"),
     multDetailBtn: document.getElementById("mult-detail-btn"),
-    counterToggleBtn: document.getElementById("counter-toggle-btn"),
-    closeCounterBtn: document.getElementById("close-counter-btn"),
-    cardCounter: document.getElementById("card-counter"),
-    counterGrid: document.getElementById("counter-grid"),
     soundToggleBtn: document.getElementById("sound-toggle-btn"),
     rulesBtn: document.getElementById("rules-btn"),
     restartMatchBtn: document.getElementById("restart-match-btn"),
@@ -588,28 +584,7 @@
     updatePlayButtonState();
   }
 
-  function renderCardCounter() {
-    const remaining = new Map();
-    for (let r = 3; r <= 15; r++) remaining.set(r, 4);
-    remaining.set(16, 1);
-    remaining.set(17, 1);
-
-    for (const c of state.players[mySeat()].hand || []) {
-      remaining.set(c.rank, Math.max(0, remaining.get(c.rank) - 1));
-    }
-    for (const c of state.playedCardsGlobal || []) {
-      remaining.set(c.rank, Math.max(0, remaining.get(c.rank) - 1));
-    }
-
-    el.counterGrid.innerHTML = "";
-    for (let r = 17; r >= 3; r--) {
-      const cnt = remaining.get(r) || 0;
-      const cell = document.createElement("div");
-      cell.className = `counter-cell${cnt === 0 ? " zero" : ""}`;
-      cell.innerHTML = `<span class="c-rank">${E.RANK_LABELS[r]}</span><span>${cnt}</span>`;
-      el.counterGrid.appendChild(cell);
-    }
-  }
+  function renderCardCounter() {}
 
   function showBubbleBySeat(seatIdx, text) {
     const slot = seatToSlot(seatIdx);
@@ -1844,12 +1819,6 @@
   el.multDetailBtn.addEventListener("click", openMultModal);
   el.closeMultBtn.addEventListener("click", () => {
     el.multModal.hidden = true;
-  });
-  el.counterToggleBtn.addEventListener("click", () => {
-    el.cardCounter.hidden = !el.cardCounter.hidden;
-  });
-  el.closeCounterBtn.addEventListener("click", () => {
-    el.cardCounter.hidden = true;
   });
   el.soundToggleBtn.addEventListener("click", () => {
     const nextMuted = !SND.isMuted();
