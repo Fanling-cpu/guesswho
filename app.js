@@ -86,7 +86,10 @@
     multDetailBtn: document.getElementById("mult-detail-btn"),
     soundToggleBtn: document.getElementById("sound-toggle-btn"),
     rulesBtn: document.getElementById("rules-btn"),
+    endMatchBtn: document.getElementById("end-match-btn"),
     restartMatchBtn: document.getElementById("restart-match-btn"),
+    peekTableBtn: document.getElementById("peek-table-btn"),
+    returnResultBtn: document.getElementById("return-result-btn"),
     bottomCards: document.getElementById("bottom-cards"),
     phaseBanner: document.getElementById("phase-banner"),
     handTray: document.getElementById("hand-tray"),
@@ -455,6 +458,7 @@
       el.hudChainTag.textContent = `${E.getChainLabel(k)} · ${E.getChainSlogan(k)}`;
     }
     el.rulesBtn.hidden = state.inMatch;
+    if (el.endMatchBtn) el.endMatchBtn.hidden = !state.inMatch;
     el.restartMatchBtn.hidden = !state.inMatch;
   }
 
@@ -963,6 +967,23 @@
 
   function applyRemoteState(data) {
     clearTimers();
+    if (data.phase === "force_ended") {
+      const ender = data.endedBy || "有玩家";
+      const endedByOther = data.endedBySeat !== online.mySeat;
+      clearActiveRoomSession();
+      detachOnline();
+      state.inMatch = false;
+      state.phase = "idle";
+      el.resultModal.hidden = true;
+      if (el.returnResultBtn) el.returnResultBtn.hidden = true;
+      el.autoPlayBtn.hidden = true;
+      renderHud();
+      syncSetupForm();
+      el.setupModal.hidden = false;
+      el.phaseBanner.textContent = `${ender} 已結束本場對局。`;
+      if (endedByOther) alert(`${ender} 已結束本場對局！`);
+      return;
+    }
     if (data.settings) settings = { ...settings, ...data.settings };
     state.inMatch = true;
     state.round = data.round || 0;
@@ -1040,7 +1061,7 @@
       renderLobbyModal();
       // 房主檢測全員入齊後自動發牌開局
       if (online.mySeat === 0 && state.players.every((p) => p.joined)) {
-        state.aiTimeoutId = setTimeout(() => startNextRound(), 600);
+        state.aiTimeoutId = setTimeout(() => startNextRound(), 350);
       }
       return;
     }
@@ -1054,6 +1075,7 @@
 
     if (state.phase === "bidding") {
       el.resultModal.hidden = true;
+      if (el.returnResultBtn) el.returnResultBtn.hidden = true;
       el.autoPlayBtn.hidden = true;
       el.phaseBanner.textContent = `叫牌階段：輪到 ${state.players[state.currentTurn].name}`;
       if (state.currentTurn === mySeat()) {
@@ -1071,7 +1093,7 @@
             state.aiTimeoutId = setTimeout(() => {
               const want = AI.decideBid(state.players[state.currentTurn].hand, state.bidCalledBy >= 0 ? 1 : 0);
               handleBidAction(state.currentTurn, want);
-            }, 800);
+            }, 380);
           }
         }
       }
@@ -1124,7 +1146,7 @@
               });
               if (chosen) executePlay(state.currentTurn, chosen.cards, chosen.info);
               else executePass(state.currentTurn);
-            }, 850);
+            }, 420);
           }
         }
       }
@@ -1182,6 +1204,7 @@
   function startNextRound() {
     clearTimers();
     el.resultModal.hidden = true;
+    if (el.returnResultBtn) el.returnResultBtn.hidden = true;
     state.round++;
     state.phase = "bidding";
     state.landlordIndex = -1;
@@ -1258,7 +1281,7 @@
       state.aiTimeoutId = setTimeout(() => {
         const want = AI.decideBid(state.players[idx].hand, state.bidCalledBy >= 0 ? 1 : 0);
         handleBidAction(idx, want);
-      }, 750);
+      }, 380);
     }
   }
 
@@ -1360,7 +1383,7 @@
     renderHud();
     el.autoPlayBtn.hidden = false;
     el.phaseBanner.textContent = `${ll.name} 成為地主！開局即打，金黃牌為炸彈／連炸！`;
-    state.aiTimeoutId = setTimeout(() => runLocalPlayTurn(), 650);
+    state.aiTimeoutId = setTimeout(() => runLocalPlayTurn(), 350);
   }
 
   // --- 出牌階段 ---
@@ -1402,7 +1425,7 @@
         });
         if (chosen) executePlay(idx, chosen.cards, chosen.info);
         else executePass(idx);
-      }, idx === 0 ? 450 : 900);
+      }, idx === 0 ? 280 : 450);
     }
   }
 
@@ -1719,6 +1742,7 @@
 
     el.nextRoundBtn.textContent = isLastRound ? "重新開賽" : "下一局";
     el.resultSettingsBtn.hidden = !isLastRound;
+    if (el.returnResultBtn) el.returnResultBtn.hidden = true;
     setTimeout(() => {
       el.resultModal.hidden = false;
     }, state.springLabel ? 900 : 350);
@@ -1949,6 +1973,55 @@
     syncSetupForm();
     el.setupModal.hidden = false;
   });
+  if (el.endMatchBtn) {
+    el.endMatchBtn.addEventListener("click", () => {
+      if (!state.inMatch) return;
+      if (!confirm("確定要結束整場對局嗎？（連線模式下所有玩家會同步結束）")) return;
+      clearTimers();
+      el.resultModal.hidden = true;
+      if (el.returnResultBtn) el.returnResultBtn.hidden = true;
+      el.autoPlayBtn.hidden = true;
+
+      if (online.active && online.ref) {
+        const refToRemove = online.ref;
+        const myName = (state.players[mySeat()] && state.players[mySeat()].name) || getMyDisplayName();
+        const payload = {
+          ...serializeStateForFirebase({ type: "force_end", by: mySeat() }),
+          phase: "force_ended",
+          endedBy: myName,
+          endedBySeat: mySeat(),
+        };
+        refToRemove
+          .set(payload)
+          .then(() => {
+            setTimeout(() => refToRemove.remove().catch(() => {}), 1500);
+          })
+          .catch(() => {
+            refToRemove.remove().catch(() => {});
+          });
+        return;
+      }
+
+      clearActiveRoomSession();
+      detachOnline();
+      state.inMatch = false;
+      state.phase = "idle";
+      renderHud();
+      syncSetupForm();
+      el.setupModal.hidden = false;
+      el.phaseBanner.textContent = "對局已結束。";
+    });
+  }
+  if (el.peekTableBtn && el.returnResultBtn) {
+    el.peekTableBtn.addEventListener("click", () => {
+      el.resultModal.hidden = true;
+      el.returnResultBtn.hidden = false;
+    });
+    el.returnResultBtn.addEventListener("click", () => {
+      el.returnResultBtn.hidden = true;
+      el.resultModal.hidden = false;
+    });
+  }
   el.multDetailBtn.addEventListener("click", openMultModal);
   el.closeMultBtn.addEventListener("click", () => {
     el.multModal.hidden = true;

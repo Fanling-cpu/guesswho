@@ -37,6 +37,7 @@
       <button class="hud-btn" id="fx-preview-toggle-btn">特效預覽</button>
       <button class="hud-btn" id="sound-toggle-btn">音效語音：開</button>
       <button class="hud-btn" id="rules-btn">房間設定</button>
+      <button class="hud-btn danger" id="end-match-btn" hidden>結束對局</button>
       <button class="hud-btn danger" id="restart-match-btn" hidden>重開對局</button>
     </div>
   </header>
@@ -343,11 +344,15 @@
       </table>
       <div class="result-stats" id="result-stats"></div>
       <div class="modal-footer">
+        <button class="hud-btn" id="peek-table-btn">👀 查看牌桌</button>
         <button class="hud-btn" id="result-settings-btn">修改房間設定</button>
         <button class="primary-cta" id="next-round-btn">下一局</button>
       </div>
     </div>
   </div>
+
+  <!-- 查看牌桌時底部浮動返回結算按鈕 -->
+  <button class="primary-cta peek-return-btn" id="return-result-btn" hidden>📊 返回結算 / 下一局</button>
   </div><!-- /#appShell -->
 
   <script src="./engine.js"></script>

@@ -1306,8 +1306,25 @@ body {
 }
 
 .result-panel {
-  max-width: 620px;
-  padding: 1.2rem;
+  max-width: 540px;
+  padding: 1rem 1.15rem;
+  background: rgba(9, 26, 20, 0.9);
+}
+
+/* 結算視窗不模糊背景，方便直接清楚看到對手攤開的剩餘手牌 */
+#result-modal {
+  background: rgba(2, 12, 8, 0.18);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.peek-return-btn {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 
 .modal-header {
