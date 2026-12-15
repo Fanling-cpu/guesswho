@@ -457,6 +457,7 @@
       const k = Math.min(activeChain, 5);
       el.hudChainTag.textContent = `${E.getChainLabel(k)} · ${E.getChainSlogan(k)}`;
     }
+    el.rulesBtn.hidden = state.inMatch;
     el.restartMatchBtn.hidden = !state.inMatch;
   }
 
@@ -1625,6 +1626,7 @@
         (state.springLabel ? ` · <strong>${state.springLabel}</strong>` : "");
 
     el.nextRoundBtn.textContent = isLastRound ? "重新開賽" : "下一局";
+    el.resultSettingsBtn.hidden = !isLastRound;
     setTimeout(() => {
       el.resultModal.hidden = false;
     }, state.springLabel ? 900 : 350);
@@ -1666,9 +1668,7 @@
     el.cfgInfiniteRounds.checked = settings.rounds === 0;
     el.cfgRoundsInput.disabled = settings.rounds === 0;
     if (settings.rounds > 0) el.cfgRoundsInput.value = String(settings.rounds);
-    document.querySelectorAll("#round-chips .chip").forEach((c) => {
-      c.classList.toggle("active", Number(c.dataset.rounds) === settings.rounds);
-    });
+    updateRoundChipsUI();
 
     el.cfgNoTimer.checked = settings.turnTimer === 0;
     el.cfgTimerInput.disabled = settings.turnTimer === 0;
@@ -1736,22 +1736,53 @@
     });
   });
 
+  function updateRoundChipsUI() {
+    const isInf = el.cfgInfiniteRounds.checked;
+    const val = Math.floor(Number(el.cfgRoundsInput.value) || 0);
+    let matchedPreset = false;
+    document.querySelectorAll("#round-chips .chip").forEach((c) => {
+      if (c.dataset.rounds === "custom") return;
+      const chipVal = Number(c.dataset.rounds);
+      const isMatch = isInf ? chipVal === 0 : chipVal > 0 && chipVal === val;
+      c.classList.toggle("active", isMatch);
+      if (isMatch) matchedPreset = true;
+    });
+    const customChip = document.getElementById("round-custom-chip");
+    if (customChip) {
+      customChip.classList.toggle("active", !isInf && !matchedPreset);
+    }
+  }
+
   document.querySelectorAll("#round-chips .chip").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (btn.dataset.rounds === "custom") {
+        el.cfgInfiniteRounds.checked = false;
+        el.cfgRoundsInput.disabled = false;
+        el.cfgRoundsInput.focus();
+        el.cfgRoundsInput.select();
+        document.querySelectorAll("#round-chips .chip").forEach((c) => c.classList.remove("active"));
+        btn.classList.add("active");
+        return;
+      }
       const r = Number(btn.dataset.rounds);
       el.cfgInfiniteRounds.checked = r === 0;
       el.cfgRoundsInput.disabled = r === 0;
       if (r > 0) el.cfgRoundsInput.value = String(r);
-      document.querySelectorAll("#round-chips .chip").forEach((c) => c.classList.remove("active"));
-      btn.classList.add("active");
+      updateRoundChipsUI();
     });
   });
 
   el.cfgInfiniteRounds.addEventListener("change", () => {
     el.cfgRoundsInput.disabled = el.cfgInfiniteRounds.checked;
-    document.querySelectorAll("#round-chips .chip").forEach((c) => {
-      c.classList.toggle("active", el.cfgInfiniteRounds.checked && Number(c.dataset.rounds) === 0);
-    });
+    updateRoundChipsUI();
+  });
+
+  el.cfgRoundsInput.addEventListener("input", () => {
+    if (el.cfgInfiniteRounds.checked) {
+      el.cfgInfiniteRounds.checked = false;
+      el.cfgRoundsInput.disabled = false;
+    }
+    updateRoundChipsUI();
   });
 
   document.querySelectorAll("#timer-chips .chip").forEach((btn) => {
@@ -1791,7 +1822,7 @@
   el.setupForm.addEventListener("submit", (e) => {
     e.preventDefault();
     settings.cap = el.cfgUncapped.checked ? 0 : Math.max(2, Math.floor(Number(el.cfgCapInput.value) || 2));
-    settings.rounds = el.cfgInfiniteRounds.checked ? 0 : Math.max(1, Math.floor(Number(el.cfgRoundsInput.value) || 6));
+    settings.rounds = el.cfgInfiniteRounds.checked ? 0 : Math.max(1, Math.floor(Number(el.cfgRoundsInput.value) || 1));
     settings.turnTimer = el.cfgNoTimer.checked ? 0 : Math.max(3, Math.floor(Number(el.cfgTimerInput.value) || 20));
     settings.baseBet = Math.max(1, Math.floor(Number(el.cfgBaseInput.value) || 1000));
     saveSettings();

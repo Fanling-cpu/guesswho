@@ -614,43 +614,43 @@ body {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  min-height: 138px;
-  padding-top: 20px;
+  min-height: 214px;
+  padding-top: 24px;
   overflow-x: auto;
 }
 
 /* 撲克牌元件 */
 .card {
   position: relative;
-  width: 82px;
-  height: 116px;
+  width: 136px;
+  height: 192px;
   touch-action: none;
-  border-radius: 11px;
+  border-radius: 14px;
   background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-  border: 1px solid #cbd5e1;
-  box-shadow: -2px 4px 10px rgba(0, 0, 0, 0.4);
+  border: 1.5px solid #cbd5e1;
+  box-shadow: -3px 6px 14px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 5px 7px;
+  padding: 7px 10px;
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
   flex-shrink: 0;
 }
 
 .hand-tray .card + .card {
-  margin-left: -34px;
+  margin-left: -64px;
 }
 
 .played-zone .card {
-  width: 60px;
-  height: 86px;
-  padding: 3px 5px;
+  width: 92px;
+  height: 130px;
+  padding: 5px 7px;
   cursor: default;
 }
 
 .played-zone .card + .card {
-  margin-left: -26px;
+  margin-left: -42px;
 }
 
 .bottom-cards .card {
@@ -1226,23 +1226,23 @@ body {
 }
 
 .card-rank {
-  font-size: 1.14rem;
+  font-size: 1.85rem;
   font-weight: 800;
 }
 
 .card-suit {
-  font-size: 0.96rem;
+  font-size: 1.5rem;
 }
 
 .card-center-art {
   align-self: center;
-  font-size: 1.85rem;
+  font-size: 3.1rem;
   line-height: 1;
 }
 
-.played-zone .card-rank { font-size: 0.78rem; }
-.played-zone .card-suit { font-size: 0.7rem; }
-.played-zone .card-center-art { font-size: 1.15rem; }
+.played-zone .card-rank { font-size: 1.3rem; }
+.played-zone .card-suit { font-size: 1.08rem; }
+.played-zone .card-center-art { font-size: 2.05rem; }
 
 .bottom-cards .card-rank { font-size: 0.7rem; }
 .bottom-cards .card-center-art { font-size: 0.95rem; }
@@ -1688,43 +1688,43 @@ body {
     gap: 0.28rem;
   }
   .avatar { width: 25px; height: 25px; font-size: 0.85rem; }
-  .self-stage { gap: 0.1rem; }
+  .self-stage { gap: 0.08rem; }
   .self-played-row { min-height: 0; }
-  .played-zone { min-height: 36px; }
-  .played-zone .card { width: 38px; height: 54px; }
-  .played-zone .card + .card { margin-left: -17px; }
-  .played-zone .card-rank { font-size: 0.72rem; }
-  .played-zone .card-suit { font-size: 0.62rem; }
-  .played-zone .card-center-art { font-size: 0.95rem; }
+  .played-zone { min-height: 44px; }
+  .played-zone .card { width: 54px; height: 78px; padding: 3px 4px; border-radius: 8px; }
+  .played-zone .card + .card { margin-left: -24px; }
+  .played-zone .card-rank { font-size: 0.92rem; }
+  .played-zone .card-suit { font-size: 0.76rem; }
+  .played-zone .card-center-art { font-size: 1.3rem; }
   .controls-bar { min-height: 28px; gap: 0.35rem; }
   .timer-ring { min-width: 42px; padding: 0.18rem 0.42rem; font-size: 0.72rem; }
   .game-btn { padding: 0.28rem 0.72rem; font-size: 0.74rem; }
   .self-bottom {
     flex-direction: row;
     align-items: flex-end;
-    gap: 0.35rem;
+    gap: 0.3rem;
   }
   .self-profile {
-    min-width: 118px;
-    max-width: 146px;
-    padding: 0.22rem 0.38rem;
+    min-width: 112px;
+    max-width: 138px;
+    padding: 0.2rem 0.35rem;
     flex-shrink: 0;
   }
   .hand-tray {
-    min-height: 98px;
-    padding: 14px 6px 2px;
+    min-height: 156px;
+    padding: 18px 8px 2px;
     justify-content: safe center;
   }
   .card {
-    width: 58px;
-    height: 84px;
-    padding: 3px 5px;
-    border-radius: 9px;
+    width: 96px;
+    height: 138px;
+    padding: 5px 7px;
+    border-radius: 11px;
   }
-  .hand-tray .card + .card { margin-left: -26px; }
-  .card.selected { transform: translateY(-12px); }
-  .card-rank { font-size: 0.94rem; }
-  .card-suit { font-size: 0.8rem; }
-  .card-center-art { font-size: 1.35rem; }
-  .chain-tag { font-size: 0.62rem; padding: 1px 5px; top: -11px; }
+  .hand-tray .card + .card { margin-left: -48px; }
+  .card.selected { transform: translateY(-16px); }
+  .card-rank { font-size: 1.48rem; }
+  .card-suit { font-size: 1.2rem; }
+  .card-center-art { font-size: 2.35rem; }
+  .chain-tag { font-size: 0.74rem; padding: 2px 7px; top: -14px; }
 }

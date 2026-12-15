@@ -235,6 +235,7 @@
             <button type="button" class="chip" data-rounds="10">10局</button>
             <button type="button" class="chip" data-rounds="20">20局</button>
             <button type="button" class="chip" data-rounds="0">無限局</button>
+            <button type="button" class="chip" data-rounds="custom" id="round-custom-chip">自訂</button>
           </div>
           <div class="custom-row">
             <label class="inline-check">
@@ -243,7 +244,7 @@
             </label>
             <div class="inline-input">
               <span>自訂局數：</span>
-              <input type="number" id="cfg-rounds-input" min="1" max="9999" value="6" />
+              <input type="number" id="cfg-rounds-input" min="1" step="1" value="6" placeholder="輸入局數" />
               <span>局</span>
             </div>
           </div>
