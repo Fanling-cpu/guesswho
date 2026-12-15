@@ -6,10 +6,12 @@
 
   let ctx = null;
   let muted = false;
-  let activeVoiceAudio = null;
   let noiseBuffer = null;
   let staticManifest = null;
   const audioBlobCache = new Map();
+  const decodedBufferCache = new Map();
+  const activeBufferSources = new Set();
+  const activeVoiceAudios = new Set();
 
   // 載入預先生成的靜態廣東話語音清單（讓 GitHub Pages／手機免後端即可播放神經網路人聲）
   fetch("./audio/manifest.json")
@@ -352,7 +354,6 @@
   function speakBrowserCantonese(text, opts = {}) {
     if (!global.speechSynthesis) return;
     try {
-      global.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       const voices = global.speechSynthesis.getVoices();
       const hkVoice =
@@ -370,7 +371,52 @@
   }
 
   /**
-   * 廣東話人聲朗讀（支援自訂語速 rate、音調 pitch、音量 volume、男/女聲）
+   * 透過 Web Audio API 疊加播放音檔（iOS Safari／Android／電腦皆可多段人聲自然重疊不被中斷）
+   */
+  async function playUrlOverlapping(url) {
+    if (muted || !url) return false;
+    const ac = ensureCtx();
+    if (ac) {
+      try {
+        let buffer = decodedBufferCache.get(url);
+        if (!buffer) {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error("fetch failed");
+          const arr = await res.arrayBuffer();
+          buffer = await ac.decodeAudioData(arr);
+          decodedBufferCache.set(url, buffer);
+        }
+        if (muted) return true;
+        if (ac.state === "suspended") {
+          await ac.resume().catch(() => {});
+        }
+        const src = ac.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ac.destination);
+        activeBufferSources.add(src);
+        src.onended = () => activeBufferSources.delete(src);
+        src.start(0);
+        return true;
+      } catch {
+        /* 退回多實例 HTMLAudioElement */
+      }
+    }
+
+    try {
+      const audio = new Audio(url);
+      activeVoiceAudios.add(audio);
+      const cleanup = () => activeVoiceAudios.delete(audio);
+      audio.addEventListener("ended", cleanup, { once: true });
+      audio.addEventListener("error", cleanup, { once: true });
+      await audio.play();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * 廣東話人聲朗讀（允許重疊播放，不會被下一張出牌語音中斷）
    */
   async function speakCantonese(text, excitedOrOpts = false) {
     if (muted || !text) return;
@@ -380,26 +426,11 @@
         : { excited: Boolean(excitedOrOpts) };
     const key = JSON.stringify([text, opts.excited || false, opts.rate || "", opts.pitch || "", opts.volume || "", opts.voiceGender || "female", Boolean(opts.fixPaai2)]);
 
-    if (activeVoiceAudio) {
-      try {
-        activeVoiceAudio.pause();
-      } catch {
-        /* ignore */
-      }
-      activeVoiceAudio = null;
-    }
-
-    // 1. 優先使用預先生成的靜態廣東話 MP3（GitHub Pages／手機／電腦皆即時可用）
+    // 1. 優先使用預先生成的靜態廣東話 MP3（GitHub Pages／手機／電腦皆支援重疊播放）
     const staticUrl = staticManifest && staticManifest[text];
     if (staticUrl) {
-      try {
-        const audio = new Audio(staticUrl);
-        activeVoiceAudio = audio;
-        await audio.play();
-        return;
-      } catch {
-        /* 若失敗則續走備援 */
-      }
+      const ok = await playUrlOverlapping(staticUrl);
+      if (ok) return;
     }
 
     try {
@@ -428,9 +459,8 @@
           return;
         }
       }
-      const audio = new Audio(url);
-      activeVoiceAudio = audio;
-      audio.play().catch(() => speakBrowserCantonese(text, opts));
+      const ok = await playUrlOverlapping(url);
+      if (!ok) speakBrowserCantonese(text, opts);
     } catch {
       speakBrowserCantonese(text, opts);
     }
@@ -438,15 +468,18 @@
 
   function setMuted(val) {
     muted = Boolean(val);
-    if (muted && activeVoiceAudio) {
-      try {
-        activeVoiceAudio.pause();
-      } catch {
-        /* ignore */
+    if (muted) {
+      for (const src of activeBufferSources) {
+        try { src.stop(); } catch { /* ignore */ }
       }
-    }
-    if (muted && global.speechSynthesis) {
-      global.speechSynthesis.cancel();
+      activeBufferSources.clear();
+      for (const audio of activeVoiceAudios) {
+        try { audio.pause(); } catch { /* ignore */ }
+      }
+      activeVoiceAudios.clear();
+      if (global.speechSynthesis) {
+        global.speechSynthesis.cancel();
+      }
     }
   }
 
