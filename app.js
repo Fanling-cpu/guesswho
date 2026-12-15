@@ -673,7 +673,54 @@
     if (spoken) SND.speakCantonese(spoken, false);
   }
 
-  // --- Firebase 連線房間核心（支援 2 人 + 1 AI 或 3 人對戰） ---
+  // --- Firebase 連線房間核心（支援 2 人 + 1 AI 或 3 人對戰，含斷線／誤觸返回自動重連） ---
+  const CLIENT_ID_KEY = "miles_ddz_client_id";
+  const ACTIVE_ROOM_KEY = "miles_ddz_active_room";
+
+  function getClientId() {
+    try {
+      let id = localStorage.getItem(CLIENT_ID_KEY);
+      if (!id) {
+        id = `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem(CLIENT_ID_KEY, id);
+      }
+      return id;
+    } catch {
+      return `c_mem_${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }
+
+  function saveActiveRoomSession(code, seat) {
+    try {
+      localStorage.setItem(
+        ACTIVE_ROOM_KEY,
+        JSON.stringify({ code: String(code || "").toUpperCase(), seat: Number(seat), savedAt: Date.now() })
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function loadActiveRoomSession() {
+    try {
+      const raw = localStorage.getItem(ACTIVE_ROOM_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || !obj.code || Date.now() - (obj.savedAt || 0) > 6 * 3600 * 1000) return null;
+      return obj;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearActiveRoomSession() {
+    try {
+      localStorage.removeItem(ACTIVE_ROOM_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
   function detachOnline() {
     if (online.ref) {
       online.ref.off();
@@ -698,6 +745,7 @@
       players: state.players.map((p) => ({
         id: p.id,
         name: p.name,
+        clientId: p.clientId || "",
         isHuman: p.isHuman,
         joined: p.joined,
         coins: p.coins,
@@ -749,13 +797,14 @@
     for (let i = 0; i < 5; i++) code += ROOM_ALPHA[Math.floor(Math.random() * ROOM_ALPHA.length)];
 
     const hostName = getMyDisplayName();
+    const myClientId = getClientId();
     const humanCount = settings.humanCount; // 2 or 3
     const players = [
-      { id: 0, name: hostName, isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
-      { id: 1, name: "等待玩家 2 加入…", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 0, name: hostName, clientId: myClientId, isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 1, name: "等待玩家 2 加入…", clientId: "", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
       humanCount === 3
-        ? { id: 2, name: "等待玩家 3 加入…", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 }
-        : { id: 2, name: "AI 旺角雀聖", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+        ? { id: 2, name: "等待玩家 3 加入…", clientId: "", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 }
+        : { id: 2, name: "AI 旺角雀聖", clientId: "", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
     ];
 
     state.inMatch = true;
@@ -770,6 +819,7 @@
     online.roomCode = code;
     online.mySeat = 0;
     online.ref = db.ref(`doudizhu_rooms/${code}`);
+    saveActiveRoomSession(code, 0);
 
     pushOnlineState();
     subscribeOnlineRoom();
@@ -790,6 +840,8 @@
     let assignedSeat = -1;
     let errorReason = "";
     const myName = getMyDisplayName();
+    const myClientId = getClientId();
+    const savedSession = loadActiveRoomSession();
 
     try {
       const res = await ref.transaction((cur) => {
@@ -798,18 +850,48 @@
           return cur;
         }
         const players = cur.players || [];
-        // 若同名重連則取回原座位
-        const sameIdx = players.findIndex((p) => p.isHuman && p.joined && p.name === myName);
-        if (sameIdx >= 0) {
-          assignedSeat = sameIdx;
+
+        // 1. 優先以裝置 clientId 辨識原座位（就算未登入帳號、殺掉 App 或誤按上一頁也能直接回原位）
+        const byClientIdx = players.findIndex((p) => p.isHuman && p.joined && p.clientId && p.clientId === myClientId);
+        if (byClientIdx >= 0) {
+          assignedSeat = byClientIdx;
           return cur;
         }
+
+        // 2. 以已登入帳號名稱辨識原座位
+        if (myName && myName !== "你（連炸高手）") {
+          const sameNameIdx = players.findIndex((p) => p.isHuman && p.joined && p.name === myName);
+          if (sameNameIdx >= 0) {
+            players[sameNameIdx].clientId = myClientId;
+            assignedSeat = sameNameIdx;
+            cur.players = players;
+            return cur;
+          }
+        }
+
+        // 3. 以本機記錄的同房號座位號碼取回原座位
+        if (
+          savedSession &&
+          savedSession.code === code &&
+          Number.isInteger(savedSession.seat) &&
+          players[savedSession.seat] &&
+          players[savedSession.seat].isHuman &&
+          players[savedSession.seat].joined
+        ) {
+          players[savedSession.seat].clientId = myClientId;
+          assignedSeat = savedSession.seat;
+          cur.players = players;
+          return cur;
+        }
+
+        // 4. 新玩家加入空位
         const openIdx = players.findIndex((p) => p.isHuman && !p.joined);
         if (openIdx === -1) {
           errorReason = "此房間已滿！";
           return;
         }
         players[openIdx].joined = true;
+        players[openIdx].clientId = myClientId;
         players[openIdx].name = myName === "你（連炸高手）" ? `玩家 ${openIdx + 1}` : myName;
         assignedSeat = openIdx;
         cur.players = players;
@@ -826,10 +908,50 @@
       online.roomCode = code;
       online.mySeat = assignedSeat;
       online.ref = ref;
+      saveActiveRoomSession(code, assignedSeat);
       el.setupModal.hidden = true;
       subscribeOnlineRoom();
     } catch (err) {
       alert(`加入房間失敗：${err.message || err}`);
+    }
+  }
+
+  async function tryAutoRejoinRoom() {
+    const saved = loadActiveRoomSession();
+    if (!saved || !saved.code) return;
+    const db = Auth ? Auth.getDb() : null;
+    if (!db) return;
+    try {
+      const ref = db.ref(`doudizhu_rooms/${saved.code}`);
+      const snap = await ref.once("value");
+      const data = snap.val();
+      if (!data || data.phase === "match_end") {
+        clearActiveRoomSession();
+        return;
+      }
+      const players = data.players || [];
+      const myClientId = getClientId();
+      const myName = getMyDisplayName();
+      let seat = players.findIndex((p) => p.isHuman && p.joined && p.clientId && p.clientId === myClientId);
+      if (seat < 0 && myName && myName !== "你（連炸高手）") {
+        seat = players.findIndex((p) => p.isHuman && p.joined && p.name === myName);
+      }
+      if (seat < 0 && players[saved.seat] && players[saved.seat].isHuman && players[saved.seat].joined) {
+        seat = saved.seat;
+      }
+      if (seat < 0) {
+        clearActiveRoomSession();
+        return;
+      }
+      detachOnline();
+      online.active = true;
+      online.roomCode = saved.code;
+      online.mySeat = seat;
+      online.ref = ref;
+      el.setupModal.hidden = true;
+      subscribeOnlineRoom();
+    } catch {
+      /* 網路失敗時留在設定頁，仍可手動輸入房號重連 */
     }
   }
 
@@ -838,6 +960,7 @@
     online.ref.on("value", (snap) => {
       const data = snap.val();
       if (!data) {
+        clearActiveRoomSession();
         detachOnline();
         el.setupModal.hidden = false;
         return;
@@ -855,6 +978,7 @@
     state.players = (data.players || []).map((p, idx) => ({
       id: idx,
       name: p.name || `玩家 ${idx + 1}`,
+      clientId: p.clientId || "",
       isHuman: Boolean(p.isHuman),
       joined: Boolean(p.joined),
       coins: Number(p.coins || 0),
@@ -1049,6 +1173,7 @@
       createOnlineRoom();
       return;
     }
+    clearActiveRoomSession();
     detachOnline();
     state.inMatch = true;
     state.round = 0;
@@ -1682,6 +1807,7 @@
       if (online.active && online.mySeat === 0 && online.ref) {
         online.ref.remove().catch(() => {});
       }
+      clearActiveRoomSession();
       detachOnline();
       el.setupModal.hidden = false;
     });
@@ -1927,4 +2053,5 @@
   syncSetupForm();
   renderHud();
   renderPlayers();
+  tryAutoRejoinRoom();
 })(window);
