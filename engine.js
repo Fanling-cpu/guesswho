@@ -139,9 +139,12 @@
   }
 
   /**
-   * 平衡版「歡樂連炸・好牌順手」發牌演算法：
-   * 保留適度連炸與炸彈（平均每人約 1.4~1.8 副），搭配順子、連對、對子與三條，
-   * 減少散單張（平均約 2~3 張），節奏明快又不失博弈策略感。
+   * 均勢火爆版「歡樂連炸」發牌演算法：
+   * - 約 70% 對局為「均勢對轟局」：
+   *   1) 均勢雙炮局：三家皆有 雙炮齊響（二連炸）或 兩個單炸，雙方炸彈數與牌力相近
+   *   2) 雙三連炸對轟局：兩家同持三連炸（地主與農民抗衡），第三家持二連炸／雙單炸
+   * - 約 30% 對局保留自然起伏（四連炸／三連炸對決雙炮與火箭），增添驚喜感
+   * - 非炸彈餘牌整組配成「三條 + 對子 + 帶牌」，讓玩家自然湊出 三帶一／三帶一對／對子！
    */
   function dealDeck() {
     const deck = createDeck();
@@ -155,158 +158,192 @@
     const hands = [[], [], []];
     const bottom = [];
 
-    const dealBlockToPlayer = (block, preferredPlayer = -1) => {
-      if (
-        preferredPlayer >= 0 &&
-        hands[preferredPlayer].length + block.length <= 17
-      ) {
-        hands[preferredPlayer].push(...block);
-        return true;
-      }
-      const candidates = shuffleArray(
-        [0, 1, 2].filter((p) => hands[p].length + block.length <= 17)
-      );
-      if (candidates.length > 0) {
-        hands[candidates[0]].push(...block);
-        return true;
-      }
-      return false;
+    const takeRank = (r) => {
+      const cards = byRank.get(r);
+      byRank.delete(r);
+      return cards || [];
     };
 
-    // 1. 每局派發 1 組主連炸（多數為二連炸／三連炸，偶爾四連炸）
-    const roll = Math.random();
-    const primaryChainLen = roll < 0.58 ? 2 : roll < 0.88 ? 3 : 4;
-    const maxStart = 15 - primaryChainLen;
-    const startRank = 3 + Math.floor(Math.random() * (maxStart - 2));
-    const chainReceiver = Math.floor(Math.random() * 3);
+    // 挑選一組連續 len 個尚未使用的點數（3..14，不含 2 以保留 2 作高牌／單炸）
+    const pickConsecutiveRanks = (len, allowTwo = false) => {
+      const maxR = allowTwo ? 15 : 14;
+      const starts = [];
+      for (let s = 3; s <= maxR - len + 1; s++) {
+        let ok = true;
+        for (let k = 0; k < len; k++) {
+          if (!byRank.has(s + k) || byRank.get(s + k).length < 4) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) starts.push(s);
+      }
+      if (starts.length === 0) return null;
+      const s = starts[Math.floor(Math.random() * starts.length)];
+      const res = [];
+      for (let k = 0; k < len; k++) res.push(s + k);
+      return res;
+    };
 
-    for (let k = 0; k < primaryChainLen; k++) {
-      const r = startRank + k;
-      hands[chainReceiver].push(...byRank.get(r));
-      byRank.delete(r);
-    }
+    // 挑選 2 個單炸（在均勢局中盡量一大一小以平衡牌力）
+    const pickTwoSingleBombs = (balanced = true) => {
+      const avail = [...byRank.keys()]
+        .filter((r) => r <= 15 && byRank.get(r).length === 4)
+        .sort((a, b) => a - b);
+      if (avail.length < 2) return avail;
+      if (balanced) {
+        const lowPool = avail.slice(0, Math.ceil(avail.length / 2));
+        const highPool = avail.slice(Math.floor(avail.length / 2));
+        const lo = lowPool[Math.floor(Math.random() * lowPool.length)];
+        const hiCandidates = highPool.filter((r) => r !== lo && Math.abs(r - lo) > 1);
+        const hi =
+          hiCandidates.length > 0
+            ? hiCandidates[Math.floor(Math.random() * hiCandidates.length)]
+            : avail.find((r) => r !== lo);
+        return [lo, hi];
+      }
+      shuffleArray(avail);
+      return avail.slice(0, 2);
+    };
 
-    // 2. 另外兩位玩家各配 1 副炸彈（約 25% 機率升級為二連炸）
-    const availBombRanks = shuffleArray(
-      [...byRank.keys()].filter((r) => r <= 15 && byRank.get(r).length === 4)
-    );
-    const otherPlayers = shuffleArray([0, 1, 2].filter((p) => p !== chainReceiver));
+    const giveChainOrDoubleBomb = (p, preferChainProb, balanced = true) => {
+      if (Math.random() < preferChainProb) {
+        const chain = pickConsecutiveRanks(2, false);
+        if (chain) {
+          for (const r of chain) hands[p].push(...takeRank(r));
+          return;
+        }
+      }
+      const pairBombs = pickTwoSingleBombs(balanced);
+      for (const r of pairBombs) hands[p].push(...takeRank(r));
+    };
 
-    for (const p of otherPlayers) {
-      const pairStart = availBombRanks.find(
-        (r) => r <= 13 && byRank.has(r) && byRank.has(r + 1)
-      );
-      if (pairStart && Math.random() < 0.25 && hands[p].length + 8 <= 17) {
-        hands[p].push(...byRank.get(pairStart), ...byRank.get(pairStart + 1));
-        byRank.delete(pairStart);
-        byRank.delete(pairStart + 1);
+    const order = shuffleArray([0, 1, 2]);
+    const modeRoll = Math.random();
+
+    if (modeRoll < 0.45) {
+      // 【均勢局 A：三家均勢雙炮／雙單炸】（45%）
+      // 三家每人皆持有 雙炮齊響（2連炸）或 兩個單炸，確保牌力旗鼓相當
+      const allChain = Math.random() < 0.65;
+      for (const p of order) {
+        giveChainOrDoubleBomb(p, allChain ? 0.92 : 0.55, true);
+      }
+    } else if (modeRoll < 0.70) {
+      // 【均勢局 B：雙三連炸對轟局】（25%）
+      // 兩家同持三連炸（讓農民與地主雙方都有三連炸互轟），第三家持雙炮或雙單炸
+      const c1 = pickConsecutiveRanks(3, false);
+      if (c1) for (const r of c1) hands[order[0]].push(...takeRank(r));
+      const c2 = pickConsecutiveRanks(3, false);
+      if (c2) {
+        for (const r of c2) hands[order[1]].push(...takeRank(r));
       } else {
-        const r = availBombRanks.find((rk) => byRank.has(rk));
-        if (r !== undefined && hands[p].length + 4 <= 17) {
-          hands[p].push(...byRank.get(r));
-          byRank.delete(r);
-        }
+        giveChainOrDoubleBomb(order[1], 0.85, true);
       }
+      giveChainOrDoubleBomb(order[2], 0.75, true);
+    } else {
+      // 【變化局：自然起伏局】（30%）
+      // 偶爾出現四連炸或單邊三連炸，但其餘兩家仍保有雙炮或雙單炸可反打
+      const bigLen = Math.random() < 0.38 ? 4 : 3;
+      const bigChain = pickConsecutiveRanks(bigLen, true);
+      if (bigChain) {
+        for (const r of bigChain) hands[order[0]].push(...takeRank(r));
+      }
+      giveChainOrDoubleBomb(order[1], 0.7, false);
+      giveChainOrDoubleBomb(order[2], 0.55, false);
     }
 
-    // 3. 38% 機率將大小王組成火箭，其餘自然拆開
-    if (byRank.has(16) && byRank.has(17) && Math.random() < 0.38) {
-      const rocket = [...byRank.get(16), ...byRank.get(17)];
-      if (dealBlockToPlayer(rocket)) {
-        byRank.delete(16);
-        byRank.delete(17);
-      }
-    }
+    // 剩餘非炸彈牌：整組切分為「三條（3張）」、「對子（2張）」與少量帶牌（1張），
+    // 讓每位玩家剩餘手牌都能順手湊出「三帶一／三帶一對／對子」
+    const triples = [];
+    const pairs = [];
+    const kickers = [];
 
-    // 4. 適度組成順子（5張）、連對（6張）與對子／三條，同時保留少量自然散牌
-    const structuredBlocks = [];
-    const leftoverSingles = [];
-
-    const remRanks = [...byRank.keys()].filter((r) => r <= 14).sort((a, b) => a - b);
-    for (let i = 0; i < remRanks.length; i++) {
-      const r = remRanks[i];
-      if (!byRank.has(r)) continue;
-      // 嘗試抽一組 5 張順子
-      if (
-        r <= 10 &&
-        [0, 1, 2, 3, 4].every((d) => byRank.has(r + d) && byRank.get(r + d).length >= 1) &&
-        Math.random() < 0.45
-      ) {
-        const straight = [];
-        for (let d = 0; d < 5; d++) {
-          straight.push(byRank.get(r + d).pop());
-          if (byRank.get(r + d).length === 0) byRank.delete(r + d);
-        }
-        structuredBlocks.push(straight);
-      } else if (
-        r <= 12 &&
-        byRank.has(r + 1) &&
-        byRank.has(r + 2) &&
-        byRank.get(r).length >= 2 &&
-        byRank.get(r + 1).length >= 2 &&
-        byRank.get(r + 2).length >= 2 &&
-        Math.random() < 0.3
-      ) {
-        const seqPairs = [
-          ...byRank.get(r).splice(0, 2),
-          ...byRank.get(r + 1).splice(0, 2),
-          ...byRank.get(r + 2).splice(0, 2),
-        ];
-        structuredBlocks.push(seqPairs);
-        for (const rk of [r, r + 1, r + 2]) {
-          if (byRank.get(rk).length === 0) byRank.delete(rk);
-        }
-      }
-    }
-
-    // 5. 其餘點數混合切為對子、三條與少量散牌（避免過度整齊）
-    for (const [, cards] of byRank.entries()) {
-      if (cards.length === 4) {
-        const r2 = Math.random();
-        if (r2 < 0.4) {
-          structuredBlocks.push(cards.slice(0, 2));
-          structuredBlocks.push(cards.slice(2, 4));
-        } else if (r2 < 0.72) {
-          structuredBlocks.push(cards.slice(0, 3));
-          leftoverSingles.push(cards[3]);
+    // 處理大小王：若空間允許，有 40% 機率配給炸彈較弱或牌數較少的一家當火箭，其餘作高牌單張分給不同玩家
+    if (byRank.has(16) && byRank.has(17)) {
+      const smallJ = takeRank(16)[0];
+      const bigJ = takeRank(17)[0];
+      if (Math.random() < 0.4) {
+        const rocketTarget = order.find((p) => hands[p].length <= 15);
+        if (rocketTarget !== undefined) {
+          hands[rocketTarget].push(smallJ, bigJ);
         } else {
-          structuredBlocks.push(cards.slice(0, 2));
-          leftoverSingles.push(cards[2], cards[3]);
+          kickers.push(smallJ, bigJ);
+        }
+      } else {
+        kickers.push(smallJ, bigJ);
+      }
+    }
+
+    const remRanks = shuffleArray([...byRank.keys()]);
+    for (const r of remRanks) {
+      const cards = takeRank(r);
+      if (cards.length === 4) {
+        // 約 55% 切為「三條 + 1 張帶牌」（完美組三帶一／三帶一對），45% 切為「兩組對子」
+        if (Math.random() < 0.55) {
+          triples.push(cards.slice(0, 3));
+          kickers.push(cards[3]);
+        } else {
+          pairs.push(cards.slice(0, 2));
+          pairs.push(cards.slice(2, 4));
         }
       } else if (cards.length === 3) {
-        if (Math.random() < 0.65) {
-          structuredBlocks.push(cards.slice(0, 3));
-        } else {
-          structuredBlocks.push(cards.slice(0, 2));
-          leftoverSingles.push(cards[2]);
-        }
+        triples.push(cards);
       } else if (cards.length === 2) {
-        if (Math.random() < 0.65) {
-          structuredBlocks.push(cards.slice(0, 2));
-        } else {
-          leftoverSingles.push(cards[0], cards[1]);
-        }
+        pairs.push(cards);
       } else {
-        for (const c of cards) leftoverSingles.push(c);
+        kickers.push(...cards);
       }
     }
 
-    shuffleArray(structuredBlocks);
-    structuredBlocks.sort((a, b) => b.length - a.length);
-
-    for (const block of structuredBlocks) {
-      if (!dealBlockToPlayer(block)) {
-        leftoverSingles.push(...block);
+    // 1) 優先確保每位玩家都能拿到 1 組三條（方便組 三帶一／三帶一對）
+    shuffleArray(triples);
+    for (const p of shuffleArray([0, 1, 2])) {
+      if (triples.length > 0 && hands[p].length + 3 <= 17) {
+        hands[p].push(...triples.pop());
+      }
+    }
+    while (triples.length > 0) {
+      const t = triples.pop();
+      const cand = shuffleArray([0, 1, 2].filter((p) => hands[p].length + 3 <= 17));
+      if (cand.length > 0) {
+        hands[cand[0]].push(...t);
+      } else {
+        pairs.push(t.slice(0, 2));
+        kickers.push(t[2]);
       }
     }
 
-    // 6. 剩餘散牌隨機自然補齊至 17 張，最後 3 張作底牌
-    shuffleArray(leftoverSingles);
-    for (const c of leftoverSingles) {
-      const candidates = [0, 1, 2].filter((p) => hands[p].length < 17);
-      if (candidates.length > 0) {
-        const p = candidates[Math.floor(Math.random() * candidates.length)];
-        hands[p].push(c);
+    // 2) 再將對子平均分給各玩家（搭配三條組成 三帶一對，或留作對子出牌）
+    shuffleArray(pairs);
+    for (const pair of pairs) {
+      // 優先發給目前手牌最少、仍需湊對的玩家
+      const cand = [0, 1, 2]
+        .filter((p) => hands[p].length + 2 <= 17)
+        .sort((a, b) => hands[a].length - hands[b].length);
+      if (cand.length > 0) {
+        hands[cand[0]].push(...pair);
+      } else {
+        kickers.push(...pair);
+      }
+    }
+
+    // 3) 剩餘帶牌（高牌優先均分給不同玩家，其餘補滿 17 張，最後 3 張作地主底牌）
+    kickers.sort((a, b) => b.rank - a.rank);
+    let cursor = Math.floor(Math.random() * 3);
+    for (const c of kickers) {
+      const cand = [0, 1, 2].filter((p) => hands[p].length < 17);
+      if (cand.length > 0) {
+        // 輪流分配高牌，確保三家牌力均衡
+        let chosen = cand[0];
+        for (let step = 0; step < 3; step++) {
+          const p = (cursor + step) % 3;
+          if (hands[p].length < 17) {
+            chosen = p;
+            cursor = (p + 1) % 3;
+            break;
+          }
+        }
+        hands[chosen].push(c);
       } else {
         bottom.push(c);
       }
