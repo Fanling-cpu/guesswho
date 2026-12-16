@@ -270,15 +270,21 @@ body {
   align-items: flex-end;
 }
 
-/* 對手出牌區往牌桌中央靠攏，避免被手機前鏡頭／動態島遮擋 */
+/* 對手出牌區移至頭像內側並往牌桌中央靠攏，避免被前鏡頭或己方名框遮擋 */
 .seat-left .played-zone,
 .seat-left .action-bubble {
-  margin-left: 115px;
+  margin-left: 205px;
+  margin-top: -52px;
+  position: relative;
+  z-index: 6;
 }
 
 .seat-right .played-zone,
 .seat-right .action-bubble {
-  margin-right: 115px;
+  margin-right: 205px;
+  margin-top: -52px;
+  position: relative;
+  z-index: 6;
 }
 
 .player-card {
@@ -1710,18 +1716,20 @@ body {
   .bottom-cards .card { width: 24px; height: 32px; }
   .bottom-cards .card-center-art { display: none; }
   .mid-stage {
-    grid-template-columns: 235px 1fr 235px;
+    grid-template-columns: 270px 1fr 270px;
     align-items: start;
     margin-top: 14px;
     min-height: 0;
   }
   .seat-left .played-zone,
   .seat-left .action-bubble {
-    margin-left: 88px;
+    margin-left: 152px;
+    margin-top: -42px;
   }
   .seat-right .played-zone,
   .seat-right .action-bubble {
-    margin-right: 88px;
+    margin-right: 152px;
+    margin-top: -42px;
   }
   .phase-banner {
     font-size: 0.68rem;
@@ -1759,20 +1767,20 @@ body {
   }
   .hand-tray {
     width: 100%;
-    min-height: 118px;
+    min-height: 114px;
     padding: 15px 6px 2px;
     justify-content: safe center;
   }
   .card {
-    width: 72px;
-    height: 104px;
-    padding: 4px 6px;
-    border-radius: 10px;
+    width: 68px;
+    height: 100px;
+    padding: 4px 5px;
+    border-radius: 9px;
   }
-  .hand-tray .card + .card { margin-left: -34px; }
+  .hand-tray .card + .card { margin-left: -38px; }
   .card.selected { transform: translateY(-13px); }
-  .card-rank { font-size: 1.15rem; }
-  .card-suit { font-size: 0.95rem; }
-  .card-center-art { font-size: 1.75rem; }
-  .chain-tag { font-size: 0.68rem; padding: 1px 6px; top: -12px; }
+  .card-rank { font-size: 1.12rem; }
+  .card-suit { font-size: 0.92rem; }
+  .card-center-art { font-size: 1.65rem; }
+  .chain-tag { font-size: 0.66rem; padding: 1px 6px; top: -12px; }
 }

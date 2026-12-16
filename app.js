@@ -65,6 +65,7 @@
     hintList: [],
     hintCursor: 0,
     autoPlay: false,
+    consecutiveTimeouts: 0,
     turnSecondsLeft: 0,
     turnIntervalId: null,
     aiTimeoutId: null,
@@ -591,6 +592,28 @@
 
   function renderCardCounter() {}
 
+  function renderAutoPlayCancelButton() {
+    el.actionButtons.innerHTML = "";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.className = "game-btn btn-pass";
+    cancelBtn.textContent = "🤖 自動託管中（點擊取消）";
+    cancelBtn.onclick = () => {
+      state.autoPlay = false;
+      state.consecutiveTimeouts = 0;
+      if (state.phase === "playing" && state.currentTurn === mySeat()) {
+        if (online.active) applyRemoteState(serializeStateForFirebase());
+        else runLocalPlayTurn();
+      } else {
+        el.actionButtons.innerHTML = "";
+      }
+    };
+    el.actionButtons.appendChild(cancelBtn);
+  }
+
+  function setAutoPlayButtonHidden() {
+    if (el.autoPlayBtn) el.autoPlayBtn.hidden = true;
+  }
+
   function showBubbleBySeat(seatIdx, text) {
     const slot = seatToSlot(seatIdx);
     const b = document.getElementById(`bubble-${slot}`);
@@ -980,7 +1003,7 @@
       state.phase = "idle";
       el.resultModal.hidden = true;
       if (el.returnResultBtn) el.returnResultBtn.hidden = true;
-      el.autoPlayBtn.hidden = true;
+      setAutoPlayButtonHidden();
       renderHud();
       syncSetupForm();
       el.setupModal.hidden = false;
@@ -1081,7 +1104,7 @@
     if (state.phase === "bidding") {
       el.resultModal.hidden = true;
       if (el.returnResultBtn) el.returnResultBtn.hidden = true;
-      el.autoPlayBtn.hidden = true;
+      setAutoPlayButtonHidden();
       el.phaseBanner.hidden = false;
       el.phaseBanner.textContent = `叫牌階段：輪到 ${state.players[state.currentTurn].name}`;
       if (state.currentTurn === mySeat()) {
@@ -1092,7 +1115,11 @@
             : null;
         startTurnCountdown(mySeat(), () => handleBidAction(mySeat(), false), remBid);
       } else {
-        el.actionButtons.innerHTML = "";
+        if (state.currentTurn === mySeat() && state.autoPlay) {
+          renderAutoPlayCancelButton();
+        } else {
+          el.actionButtons.innerHTML = "";
+        }
         hideAllTurnPills();
         startOpponentCountdown(
           seatToSlot(state.currentTurn),
@@ -1116,7 +1143,7 @@
 
     if (state.phase === "playing") {
       el.resultModal.hidden = true;
-      el.autoPlayBtn.hidden = false;
+      setAutoPlayButtonHidden();
       const isLeading = state.lastPlay === null || state.lastPlayer === state.currentTurn;
       if (isLeading && state.passCount >= 2) clearAllPlayedZones();
 
@@ -1139,7 +1166,11 @@
             : null;
         startTurnCountdown(mySeat(), () => handleTimeoutHumanPlay(isLeading), remPlay);
       } else {
-        el.actionButtons.innerHTML = "";
+        if (state.currentTurn === mySeat() && state.autoPlay) {
+          renderAutoPlayCancelButton();
+        } else {
+          el.actionButtons.innerHTML = "";
+        }
         hideAllTurnPills();
         if (state.currentTurn !== mySeat()) {
           startOpponentCountdown(seatToSlot(state.currentTurn), "出牌", state.turnDeadline);
@@ -1242,10 +1273,9 @@
     state.hintList = [];
     state.hintCursor = 0;
     state.autoPlay = false;
+    state.consecutiveTimeouts = 0;
     state.playedCardsGlobal = [];
-    el.autoPlayBtn.hidden = true;
-    el.autoPlayBtn.classList.remove("active");
-    el.autoPlayBtn.textContent = "託管：關";
+    setAutoPlayButtonHidden();
 
     const dealt = E.dealDeck();
     for (let i = 0; i < 3; i++) {
@@ -1293,7 +1323,11 @@
       renderBiddingButtons();
       startTurnCountdown(0, () => handleBidAction(0, false));
     } else {
-      el.actionButtons.innerHTML = "";
+      if (idx === 0 && state.autoPlay) {
+        renderAutoPlayCancelButton();
+      } else {
+        el.actionButtons.innerHTML = "";
+      }
       el.timer0.hidden = true;
       startOpponentCountdown(seatToSlot(idx), state.bidCalledBy >= 0 ? "搶地主" : "叫地主", 0);
       state.aiTimeoutId = setTimeout(() => {
@@ -1399,7 +1433,7 @@
     renderHandTray();
     renderCardCounter();
     renderHud();
-    el.autoPlayBtn.hidden = false;
+    setAutoPlayButtonHidden();
     el.phaseBanner.hidden = true;
     state.aiTimeoutId = setTimeout(() => runLocalPlayTurn(), 350);
   }
@@ -1429,7 +1463,11 @@
       renderPlayButtons(isLeading);
       startTurnCountdown(0, () => handleTimeoutHumanPlay(isLeading));
     } else {
-      el.actionButtons.innerHTML = "";
+      if (idx === 0 && state.autoPlay) {
+        renderAutoPlayCancelButton();
+      } else {
+        el.actionButtons.innerHTML = "";
+      }
       el.timer0.hidden = true;
       if (idx > 0) startOpponentCountdown(seatToSlot(idx), "出牌", 0);
       state.aiTimeoutId = setTimeout(() => {
@@ -1454,7 +1492,10 @@
       const passBtn = document.createElement("button");
       passBtn.className = "game-btn btn-pass";
       passBtn.textContent = "不出";
-      passBtn.onclick = () => executePass(mySeat());
+      passBtn.onclick = () => {
+        state.consecutiveTimeouts = 0;
+        executePass(mySeat());
+      };
       el.actionButtons.appendChild(passBtn);
     }
 
@@ -1502,6 +1543,7 @@
         }, 1600);
         return;
       }
+      state.consecutiveTimeouts = 0;
       executePlay(seat, E.sortCards(selected), info);
     };
     el.actionButtons.appendChild(playBtn);
@@ -1523,6 +1565,11 @@
 
   function handleTimeoutHumanPlay(isLeading) {
     const seat = mySeat();
+    state.consecutiveTimeouts = (state.consecutiveTimeouts || 0) + 1;
+    if (state.consecutiveTimeouts >= 2 && !state.autoPlay) {
+      state.autoPlay = true;
+      showBubbleBySeat(seat, "連續超時，已自動託管");
+    }
     if (isLeading) {
       const move = AI.chooseAiPlay(state.players[seat].hand, {
         lastPlay: null,
@@ -1748,7 +1795,7 @@
       showVisualFx("spring", 1400, true);
       SND.speakCantonese("春天！", true);
     }
-    el.autoPlayBtn.hidden = true;
+    setAutoPlayButtonHidden();
     renderPlayers();
     renderHud();
     recordMyDoudizhuOutcome();
@@ -2031,7 +2078,7 @@
       clearTimers();
       el.resultModal.hidden = true;
       if (el.returnResultBtn) el.returnResultBtn.hidden = true;
-      el.autoPlayBtn.hidden = true;
+      setAutoPlayButtonHidden();
 
       if (online.active && online.ref) {
         const refToRemove = online.ref;
@@ -2082,15 +2129,11 @@
     SND.setMuted(nextMuted);
     el.soundToggleBtn.textContent = nextMuted ? "音效語音：關" : "音效語音：開";
   });
-  el.autoPlayBtn.addEventListener("click", () => {
-    state.autoPlay = !state.autoPlay;
-    el.autoPlayBtn.classList.toggle("active", state.autoPlay);
-    el.autoPlayBtn.textContent = state.autoPlay ? "託管：開" : "託管：關";
-    if (state.autoPlay && state.phase === "playing" && state.currentTurn === mySeat()) {
-      if (online.active) applyRemoteState(serializeStateForFirebase());
-      else runLocalPlayTurn();
-    }
-  });
+  if (el.autoPlayBtn) {
+    el.autoPlayBtn.addEventListener("click", () => {
+      state.autoPlay = !state.autoPlay;
+    });
+  }
   el.nextRoundBtn.addEventListener("click", () => {
     if (state.phase === "match_end") {
       if (online.active) {
