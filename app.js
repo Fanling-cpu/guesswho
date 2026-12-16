@@ -91,6 +91,12 @@
     restartMatchBtn: document.getElementById("restart-match-btn"),
     peekTableBtn: document.getElementById("peek-table-btn"),
     returnResultBtn: document.getElementById("return-result-btn"),
+    selfProfile: document.getElementById("self-profile"),
+    propPicker: document.getElementById("prop-picker"),
+    propEggBtn: document.getElementById("prop-egg-btn"),
+    propSquidBtn: document.getElementById("prop-squid-btn"),
+    propSquidCount: document.getElementById("prop-squid-count"),
+    propFxLayer: document.getElementById("prop-fx-layer"),
     bottomCards: document.getElementById("bottom-cards"),
     phaseBanner: document.getElementById("phase-banner"),
     handTray: document.getElementById("hand-tray"),
@@ -807,6 +813,7 @@
         isHuman: p.isHuman,
         joined: p.joined,
         coins: p.coins,
+        squids: p.squids !== undefined ? Number(p.squids) : 1,
         hand: p.hand || [],
         playsCount: p.playsCount || 0,
         bombsPlayed: p.bombsPlayed || 0,
@@ -862,11 +869,11 @@
     const myClientId = getClientId();
     const humanCount = settings.humanCount; // 2 or 3
     const players = [
-      { id: 0, name: hostName, clientId: myClientId, isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
-      { id: 1, name: "等待玩家 2 加入…", clientId: "", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 0, name: hostName, clientId: myClientId, isHuman: true, joined: true, coins: 0, squids: 1, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 1, name: "等待玩家 2 加入…", clientId: "", isHuman: true, joined: false, coins: 0, squids: 1, hand: [], playsCount: 0, bombsPlayed: 0 },
       humanCount === 3
-        ? { id: 2, name: "等待玩家 3 加入…", clientId: "", isHuman: true, joined: false, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 }
-        : { id: 2, name: "AI 旺角雀聖", clientId: "", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+        ? { id: 2, name: "等待玩家 3 加入…", clientId: "", isHuman: true, joined: false, coins: 0, squids: 1, hand: [], playsCount: 0, bombsPlayed: 0 }
+        : { id: 2, name: "AI 旺角雀聖", clientId: "", isHuman: false, joined: true, coins: 0, squids: 1, hand: [], playsCount: 0, bombsPlayed: 0 },
     ];
 
     state.inMatch = true;
@@ -1035,6 +1042,7 @@
       isHuman: Boolean(p.isHuman),
       joined: Boolean(p.joined),
       coins: Number(p.coins || 0),
+      squids: p.squids !== undefined ? Number(p.squids) : 1,
       hand: p.hand ? Object.values(p.hand) : [],
       playsCount: Number(p.playsCount || 0),
       bombsPlayed: Number(p.bombsPlayed || 0),
@@ -1091,6 +1099,8 @@
         const line = TAUNT_LINES[ev.tauntIdx];
         showBubbleBySeat(ev.by, line.text);
         SND.speakCantonese(line.ttsText || line.text, line.opts);
+      } else if (ev.type === "prop") {
+        playPropAnimation(ev.prop, ev.by, ev.target);
       } else if (ev.type === "new_round") {
         clearAllPlayedZones();
         state.selectedIds.clear();
@@ -1263,9 +1273,9 @@
     state.matchMaxMult = 3;
     state.matchTotalBombs = 0;
     state.players = [
-      { id: 0, name: getMyDisplayName(), isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
-      { id: 1, name: "銅鑼灣地主", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
-      { id: 2, name: "旺角雀聖", isHuman: false, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 0, name: getMyDisplayName(), isHuman: true, joined: true, coins: 0, squids: 1, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 1, name: "銅鑼灣地主", isHuman: false, joined: true, coins: 0, squids: 1, hand: [], playsCount: 0, bombsPlayed: 0 },
+      { id: 2, name: "旺角雀聖", isHuman: false, joined: true, coins: 0, squids: 1, hand: [], playsCount: 0, bombsPlayed: 0 },
     ];
     startNextRound();
   }
@@ -1802,9 +1812,16 @@
     }
 
     state.lastRoundDeltas = deltas;
-    for (let i = 0; i < 3; i++) state.players[i].coins += deltas[i];
-
     const isLastRound = settings.rounds > 0 && state.round >= settings.rounds;
+    for (let i = 0; i < 3; i++) {
+      state.players[i].coins += deltas[i];
+      if (isLastRound) {
+        state.players[i].squids = 0; // 整場對局結束後墨魚清零
+      } else {
+        const iWon = landlordWon ? i === llIdx : i !== llIdx;
+        if (iWon) state.players[i].squids = (state.players[i].squids || 0) + 1;
+      }
+    }
     state.phase = isLastRound ? "match_end" : "round_end";
 
     if (online.active) {
@@ -2168,7 +2185,7 @@
     if (state.phase === "match_end") {
       if (online.active) {
         state.round = 0;
-        state.players.forEach((p) => { p.coins = 0; });
+        state.players.forEach((p) => { p.coins = 0; p.squids = 1; });
         startNextRound();
       } else {
         startNewMatch();
@@ -2189,6 +2206,10 @@
   const closeFxPreviewBtn = document.getElementById("close-fx-preview-btn");
 
   function previewFx(type) {
+    if (type === "squid_ink") {
+      showFullScreenSquidInk();
+      return;
+    }
     const map = {
       rocket: { ms: 1350, shake: true, say: "火箭！", sfx: () => SND.playRocket() },
       chain2: { ms: 1250, shake: true, say: "雙炮齊響！", sfx: () => SND.playChain2() },
@@ -2330,6 +2351,276 @@
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", syncRotatedShellSize);
   }
+
+  /* =========================================================
+     整蠱道具系統：雞蛋（無限）與墨魚（開局 1 隻，每贏 1 局 +1，對局結束清零）
+     ========================================================= */
+  let propSelectMode = null; // null | "egg" | "squid"
+
+  function getSeatCardElement(seatIdx) {
+    const slot = seatToSlot(seatIdx);
+    if (slot === 0) return el.selfProfile || document.querySelector(".self-profile");
+    return document.querySelector(`#seat-${slot} .player-card`);
+  }
+
+  function getCenterInShell(targetEl) {
+    const shell = document.getElementById("appShell");
+    if (!shell || !targetEl) return { x: 200, y: 200 };
+    const sr = shell.getBoundingClientRect();
+    const tr = targetEl.getBoundingClientRect();
+    const cx = (tr.left + tr.right) / 2;
+    const cy = (tr.top + tr.bottom) / 2;
+    const isCoarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    const rawW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const rawH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (isCoarse && rawH > rawW && rawW <= 920) {
+      // 順時針旋轉 90° 的座標轉換
+      return { x: cy - sr.top, y: sr.right - cx };
+    }
+    return { x: cx - sr.left, y: cy - sr.top };
+  }
+
+  function clearPropTargetSelection() {
+    propSelectMode = null;
+    for (let slot = 1; slot <= 2; slot++) {
+      const card = document.querySelector(`#seat-${slot} .player-card`);
+      if (!card) continue;
+      card.classList.remove("prop-targetable");
+      card.querySelectorAll(".prop-target-overlay").forEach((n) => n.remove());
+    }
+  }
+
+  function closePropUI() {
+    if (el.propPicker) el.propPicker.hidden = true;
+    clearPropTargetSelection();
+  }
+
+  function updatePropPickerUI() {
+    if (!el.propSquidCount || !el.propSquidBtn) return;
+    const me = state.players[mySeat()];
+    const count = me && me.squids !== undefined ? Number(me.squids) : 0;
+    el.propSquidCount.textContent = `×${count}`;
+    el.propSquidBtn.disabled = count <= 0;
+  }
+
+  function enterPropTargetMode(mode) {
+    if (el.propPicker) el.propPicker.hidden = true;
+    clearPropTargetSelection();
+    propSelectMode = mode;
+    for (let slot = 1; slot <= 2; slot++) {
+      const card = document.querySelector(`#seat-${slot} .player-card`);
+      if (!card) continue;
+      card.classList.add("prop-targetable");
+      const overlay = document.createElement("div");
+      overlay.className = "prop-target-overlay";
+      overlay.textContent = "掉他！";
+      card.appendChild(overlay);
+    }
+  }
+
+  function buildEggSplatSvg() {
+    return `
+      <svg viewBox="0 0 220 110" xmlns="http://www.w3.org/2000/svg">
+        <!-- 蛋白飛濺覆蓋 -->
+        <path d="M25,52 C14,34 38,14 66,22 C82,6 122,4 142,20 C172,10 202,28 196,52 C214,68 196,94 166,86 C152,104 126,96 116,84 C104,106 86,108 78,86 C52,98 20,86 28,64 C10,62 12,50 25,52 Z"
+              fill="#fefce8" fill-opacity="0.96" stroke="#fde68a" stroke-width="2.5"/>
+        <!-- 滑落蛋白液滴 -->
+        <ellipse cx="95" cy="100" rx="6" ry="9" fill="#fefce8" fill-opacity="0.95"/>
+        <ellipse cx="152" cy="96" rx="5" ry="7" fill="#fefce8" fill-opacity="0.92"/>
+        <!-- 金黃蛋黃與高光 -->
+        <ellipse cx="110" cy="54" rx="29" ry="24" fill="#f59e0b"/>
+        <ellipse cx="108" cy="52" rx="23" ry="18" fill="#fbbf24"/>
+        <ellipse cx="98" cy="44" rx="8" ry="4.5" transform="rotate(-18 98 44)" fill="#fef9c3" fill-opacity="0.88"/>
+        <!-- 碎裂蛋殼 -->
+        <polygon points="56,28 74,14 82,29 70,38 62,32" fill="#f5deb3" stroke="#b45309" stroke-width="1.5"/>
+        <polygon points="146,24 166,18 172,34 156,40 150,31" fill="#f5deb3" stroke="#b45309" stroke-width="1.5"/>
+        <polygon points="140,72 158,66 164,82 146,84" fill="#fde68a" stroke="#b45309" stroke-width="1.4"/>
+      </svg>`;
+  }
+
+  function buildMiniInkSplatSvg() {
+    return `
+      <svg viewBox="0 0 220 110" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22,55 C12,32 40,12 72,20 C94,4 134,8 152,24 C182,12 208,34 196,58 C210,78 184,96 154,88 C134,104 94,102 74,88 C42,98 14,80 22,55 Z"
+              fill="#05070a" fill-opacity="0.96"/>
+        <circle cx="32" cy="22" r="7" fill="#05070a"/>
+        <circle cx="192" cy="24" r="8" fill="#05070a"/>
+        <circle cx="176" cy="94" r="6" fill="#05070a"/>
+      </svg>`;
+  }
+
+  function showFullScreenSquidInk() {
+    if (!el.propFxLayer) return;
+    SND.playSquidSplash();
+    const wrap = document.createElement("div");
+    wrap.className = "squid-screen-attack";
+    /* 左一忽右一忽不規則黑色墨漬，覆蓋約 65% 畫面且重點遮蔽下方手牌區，1 秒後緩慢淡化 */
+    wrap.innerHTML = `
+      <div class="squid-center-pop">🦑</div>
+      <svg class="ink-splat-svg" viewBox="0 0 1000 560" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 左上至左中大墨塊 -->
+        <path d="M40,40 C120,5 250,25 300,95 C355,165 320,255 245,285 C165,315 55,285 20,205 C-10,135 0,60 40,40 Z" fill="#040507" fill-opacity="0.97"/>
+        <circle cx="345" cy="115" r="24" fill="#040507"/>
+        <circle cx="290" cy="30" r="16" fill="#040507"/>
+        <!-- 右上至右中墨塊 -->
+        <path d="M680,25 C775,-10 915,15 965,95 C1010,170 975,260 885,285 C795,310 705,270 665,195 C630,125 625,50 680,25 Z" fill="#040507" fill-opacity="0.96"/>
+        <circle cx="620" cy="120" r="22" fill="#040507"/>
+        <circle cx="650" cy="255" r="18" fill="#040507"/>
+        <!-- 中央偏左噴濺墨團 -->
+        <path d="M355,155 C425,115 545,130 585,200 C625,265 570,340 485,355 C395,370 325,320 315,245 C305,195 320,172 355,155 Z" fill="#040507" fill-opacity="0.95"/>
+        <!-- 下方手牌區三大片交錯重墨（重點覆蓋大部分手牌，同時留些許縫隙） -->
+        <path d="M75,345 C160,305 295,320 345,390 C395,460 365,555 265,570 C165,585 65,545 45,465 C30,405 40,365 75,345 Z" fill="#040507" fill-opacity="0.98"/>
+        <path d="M335,365 C430,315 585,325 655,395 C715,455 675,560 555,575 C435,590 325,550 305,470 C290,415 305,382 335,365 Z" fill="#040507" fill-opacity="0.98"/>
+        <path d="M645,350 C735,310 880,325 935,395 C985,460 950,555 845,570 C740,585 640,545 620,465 C605,405 615,368 645,350 Z" fill="#040507" fill-opacity="0.98"/>
+        <!-- 零星墨點與垂流，營造左一忽右一忽質感 -->
+        <circle cx="485" cy="75" r="28" fill="#040507"/>
+        <circle cx="545" cy="95" r="14" fill="#040507"/>
+        <circle cx="425" cy="95" r="12" fill="#040507"/>
+        <circle cx="240" cy="330" r="19" fill="#040507"/>
+        <circle cx="765" cy="315" r="22" fill="#040507"/>
+        <circle cx="155" cy="520" r="18" fill="#040507"/>
+        <circle cx="885" cy="295" r="15" fill="#040507"/>
+        <ellipse cx="210" cy="308" rx="9" ry="26" fill="#040507"/>
+        <ellipse cx="480" cy="368" rx="11" ry="30" fill="#040507"/>
+        <ellipse cx="810" cy="305" rx="10" ry="28" fill="#040507"/>
+      </svg>`;
+    el.propFxLayer.appendChild(wrap);
+    setTimeout(() => wrap.remove(), 2950);
+  }
+
+  function launchPropProjectile(emoji, fromSeat, targetSeat, onArrive) {
+    const fromEl = getSeatCardElement(fromSeat);
+    const toEl = getSeatCardElement(targetSeat);
+    if (!el.propFxLayer || !fromEl || !toEl) {
+      if (onArrive) onArrive(toEl);
+      return;
+    }
+    const start = getCenterInShell(fromEl);
+    const end = getCenterInShell(toEl);
+    const flyer = document.createElement("div");
+    flyer.className = "prop-flyer";
+    flyer.textContent = emoji;
+    el.propFxLayer.appendChild(flyer);
+
+    const duration = 360;
+    const t0 = performance.now();
+    const arcHeight = Math.min(110, Math.max(45, Math.hypot(end.x - start.x, end.y - start.y) * 0.25));
+
+    function step(now) {
+      const p = Math.min(1, (now - t0) / duration);
+      const x = start.x + (end.x - start.x) * p;
+      const y = start.y + (end.y - start.y) * p - Math.sin(p * Math.PI) * arcHeight;
+      const rot = p * 540;
+      const scale = 1 + Math.sin(p * Math.PI) * 0.35;
+      flyer.style.left = `${x}px`;
+      flyer.style.top = `${y}px`;
+      flyer.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`;
+      if (p < 1) {
+        requestAnimationFrame(step);
+      } else {
+        flyer.remove();
+        if (onArrive) onArrive(toEl);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function playPropAnimation(prop, fromSeat, targetSeat) {
+    if (prop === "egg") {
+      launchPropProjectile("🥚", fromSeat, targetSeat, (targetEl) => {
+        SND.playEggSplat();
+        if (!targetEl) return;
+        const splat = document.createElement("div");
+        splat.className = "egg-splat-cover";
+        splat.innerHTML = buildEggSplatSvg();
+        targetEl.appendChild(splat);
+        setTimeout(() => splat.remove(), 2150);
+      });
+      return;
+    }
+
+    if (prop === "squid") {
+      if (targetSeat === mySeat()) {
+        showFullScreenSquidInk();
+      } else {
+        launchPropProjectile("🦑", fromSeat, targetSeat, (targetEl) => {
+          SND.playSquidSplash();
+          if (!targetEl) return;
+          const splat = document.createElement("div");
+          splat.className = "egg-splat-cover";
+          splat.innerHTML = buildMiniInkSplatSvg();
+          targetEl.appendChild(splat);
+          setTimeout(() => splat.remove(), 2150);
+        });
+      }
+    }
+  }
+
+  function throwPropAtSeat(mode, targetSeat) {
+    const meIdx = mySeat();
+    if (mode === "squid") {
+      const cur = state.players[meIdx] ? Number(state.players[meIdx].squids || 0) : 0;
+      if (cur <= 0) return;
+      state.players[meIdx].squids = cur - 1;
+      updatePropPickerUI();
+    }
+    if (online.active) {
+      pushOnlineState({ type: "prop", prop: mode, by: meIdx, target: targetSeat });
+    } else {
+      playPropAnimation(mode, meIdx, targetSeat);
+    }
+  }
+
+  if (el.selfProfile) {
+    el.selfProfile.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!state.inMatch || (state.phase !== "bidding" && state.phase !== "playing")) return;
+      if (propSelectMode) {
+        clearPropTargetSelection();
+        return;
+      }
+      updatePropPickerUI();
+      if (el.propPicker) el.propPicker.hidden = !el.propPicker.hidden;
+    });
+  }
+
+  if (el.propEggBtn) {
+    el.propEggBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      enterPropTargetMode("egg");
+    });
+  }
+
+  if (el.propSquidBtn) {
+    el.propSquidBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const me = state.players[mySeat()];
+      if (!me || Number(me.squids || 0) <= 0) return;
+      enterPropTargetMode("squid");
+    });
+  }
+
+  for (let slot = 1; slot <= 2; slot++) {
+    const card = document.querySelector(`#seat-${slot} .player-card`);
+    if (card) {
+      card.addEventListener("click", (ev) => {
+        if (!propSelectMode) return;
+        ev.stopPropagation();
+        const mode = propSelectMode;
+        clearPropTargetSelection();
+        const targetSeat = slotToSeat(slot);
+        throwPropAtSeat(mode, targetSeat);
+      });
+    }
+  }
+
+  document.addEventListener("click", (ev) => {
+    const t = ev.target;
+    if (t && t.closest && (t.closest("#self-profile") || t.closest("#prop-picker") || t.closest(".prop-targetable"))) {
+      return;
+    }
+    closePropUI();
+  });
 
   syncSetupForm();
   renderHud();

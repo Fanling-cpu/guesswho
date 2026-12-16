@@ -7,9 +7,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#000000" />
-  <link rel="manifest" href="./manifest.json?v=17" />
+  <link rel="manifest" href="./manifest.json?v=18" />
   <title>連炸 · 開心鬥一番</title>
-  <link rel="stylesheet" href="./styles.css?v=17" />
+  <link rel="stylesheet" href="./styles.css?v=18" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-shared.js"></script>
@@ -72,6 +72,7 @@
       <button type="button" class="chip" data-fx="airplane">飛機</button>
       <button type="button" class="chip" data-fx="double_seq">連對</button>
       <button type="button" class="chip" data-fx="spring">春天 ×3</button>
+      <button type="button" class="chip" data-fx="squid_ink">🦑 墨魚噴墨</button>
     </div>
   </aside>
 
@@ -151,7 +152,7 @@
 
       <!-- 己方手牌與資料列 -->
       <div class="self-bottom">
-        <div class="self-profile">
+        <div class="self-profile" id="self-profile" title="點擊開啟整蠱道具">
           <div class="avatar-wrap">
             <div class="avatar self-avatar">👑</div>
             <span class="role-badge" id="role-0" hidden>地主</span>
@@ -161,6 +162,19 @@
             <div class="player-coins" id="coins-0">0</div>
             <div class="card-back-count">手牌 <strong id="count-0">0</strong> 張</div>
           </div>
+        </div>
+        <!-- 點擊自己名框彈出的道具選擇列（雞蛋無限／墨魚限額） -->
+        <div class="prop-picker" id="prop-picker" hidden>
+          <button type="button" class="prop-item-btn" id="prop-egg-btn">
+            <span class="prop-icon">🥚</span>
+            <span class="prop-label">雞蛋</span>
+            <span class="prop-count">無限</span>
+          </button>
+          <button type="button" class="prop-item-btn" id="prop-squid-btn">
+            <span class="prop-icon">🦑</span>
+            <span class="prop-label">墨魚</span>
+            <span class="prop-count" id="prop-squid-count">×1</span>
+          </button>
         </div>
 
         <div class="hand-tray" id="hand-tray" aria-label="你的手牌"></div>
@@ -358,11 +372,14 @@
 
   <!-- 查看牌桌時底部浮動返回結算按鈕 -->
   <button class="primary-cta peek-return-btn" id="return-result-btn" hidden>📊 返回結算 / 下一局</button>
+
+  <!-- 道具動畫層（雞蛋飛擲碎裂／墨魚全螢幕爆墨，最高層級且不阻擋點擊） -->
+  <div class="prop-fx-layer" id="prop-fx-layer"></div>
   </div><!-- /#appShell -->
 
-  <script src="./engine.js?v=17"></script>
-  <script src="./ai.js?v=17"></script>
-  <script src="./sound.js?v=17"></script>
-  <script src="./app.js?v=17"></script>
+  <script src="./engine.js?v=18"></script>
+  <script src="./ai.js?v=18"></script>
+  <script src="./sound.js?v=18"></script>
+  <script src="./app.js?v=18"></script>
 </body>
 </html>

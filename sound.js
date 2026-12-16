@@ -351,6 +351,31 @@
     }
   }
 
+  function playEggSplat() {
+    noiseBurst(0.14, "bandpass", 1350, 1.4, 0.24, 0);
+    noiseBurst(0.18, "lowpass", 620, 0.9, 0.22, 0.03);
+    tone(220, 0.12, "triangle", 0.12, 0);
+  }
+
+  function playSquidSplash() {
+    const ac = ensureCtx();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(68, now + 0.32);
+    g.gain.setValueAtTime(0.26, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.38);
+    noiseBurst(0.36, "lowpass", 880, 0.8, 0.32, 0.02);
+    noiseBurst(0.24, "bandpass", 1600, 1.2, 0.2, 0.08);
+  }
+
   function speakBrowserCantonese(text, opts = {}) {
     if (!global.speechSynthesis) return;
     try {
@@ -501,6 +526,8 @@
     playRocket,
     playTick,
     playWin,
+    playEggSplat,
+    playSquidSplash,
     speakCantonese,
     setMuted,
     isMuted,
