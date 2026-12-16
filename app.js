@@ -532,9 +532,24 @@
   let dragToggleMode = true;
   let lastTouchedCardId = null;
 
+  function dedupeCardsById(cards) {
+    const seen = new Set();
+    const out = [];
+    for (const c of cards || []) {
+      if (!c || c.id === undefined || seen.has(c.id)) continue;
+      seen.add(c.id);
+      out.push(c);
+    }
+    return out;
+  }
+
   function renderHandTray() {
     el.handTray.innerHTML = "";
-    const hand = state.players[mySeat()].hand || [];
+    const rawHand = state.players[mySeat()].hand || [];
+    const hand = dedupeCardsById(rawHand);
+    if (hand.length !== rawHand.length) {
+      state.players[mySeat()].hand = hand;
+    }
     const ann = E.annotateHandBombs(hand);
 
     for (const card of hand) {
@@ -593,8 +608,9 @@
     if (forceSelect) state.selectedIds.add(cardId);
     else state.selectedIds.delete(cardId);
     SND.playSelect();
-    const cardEl = el.handTray.querySelector(`.card[data-id="${cardId}"]`);
-    if (cardEl) cardEl.classList.toggle("selected", forceSelect);
+    el.handTray.querySelectorAll(`.card[data-id="${cardId}"]`).forEach((cardEl) => {
+      cardEl.classList.toggle("selected", forceSelect);
+    });
     updatePlayButtonState();
   }
 
@@ -1138,7 +1154,7 @@
       joined: Boolean(p.joined),
       coins: Number(p.coins || 0),
       squids: p.squids !== undefined ? Number(p.squids) : 1,
-      hand: p.hand ? Object.values(p.hand) : [],
+      hand: dedupeCardsById(p.hand ? Object.values(p.hand) : []),
       playsCount: Number(p.playsCount || 0),
       bombsPlayed: Number(p.bombsPlayed || 0),
     }));
@@ -1487,6 +1503,8 @@
   }
 
   function handleBidAction(idx, want) {
+    if (state.phase !== "bidding" || state.currentTurn !== idx) return;
+    el.actionButtons.innerHTML = "";
     clearTimers();
     hideAllTurnPills();
     const isGrab = state.bidCalledBy >= 0;
@@ -1541,11 +1559,13 @@
   }
 
   function finalizeLandlord(triggerEvent = null) {
+    if (state.phase !== "bidding") return;
+    el.actionButtons.innerHTML = "";
     clearTimers();
     hideAllTurnPills();
     state.landlordIndex = state.bidCalledBy;
     const ll = state.players[state.landlordIndex];
-    ll.hand = E.sortCards([...ll.hand, ...state.bottom]);
+    ll.hand = E.sortCards(dedupeCardsById([...ll.hand, ...state.bottom]));
 
     clearAllPlayedZones();
     state.phase = "playing";
@@ -1721,6 +1741,8 @@
   }
 
   function executePlay(playerIdx, cards, info) {
+    if (state.phase !== "playing" || state.currentTurn !== playerIdx) return;
+    el.actionButtons.innerHTML = "";
     clearTimers();
     hideAllTurnPills();
     const p = state.players[playerIdx];
@@ -1773,6 +1795,8 @@
   }
 
   function executePass(playerIdx) {
+    if (state.phase !== "playing" || state.currentTurn !== playerIdx) return;
+    el.actionButtons.innerHTML = "";
     clearTimers();
     hideAllTurnPills();
     if (playerIdx === mySeat()) state.selectedIds.clear();
