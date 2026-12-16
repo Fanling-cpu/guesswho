@@ -1,0 +1,9 @@
+{
+  "name": "Miles的遊戲世界 · 連炸",
+  "short_name": "連炸",
+  "start_url": "./doudizhu.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#072d20",
+  "theme_color": "#072d20"
+}

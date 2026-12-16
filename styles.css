@@ -207,7 +207,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 0.5rem 1.2rem 0.85rem;
+  padding: 0.5rem max(1.2rem, env(safe-area-inset-right, 0px)) 0.85rem max(1.2rem, env(safe-area-inset-left, 0px));
 }
 
 .top-stage {
@@ -249,7 +249,7 @@ body {
 .mid-stage {
   flex: 1;
   display: grid;
-  grid-template-columns: 280px 1fr 280px;
+  grid-template-columns: 360px 1fr 360px;
   align-items: center;
   gap: 0.5rem;
   min-height: 0;
@@ -268,6 +268,17 @@ body {
 
 .seat-right {
   align-items: flex-end;
+}
+
+/* 對手出牌區往牌桌中央靠攏，避免被手機前鏡頭／動態島遮擋 */
+.seat-left .played-zone,
+.seat-left .action-bubble {
+  margin-left: 115px;
+}
+
+.seat-right .played-zone,
+.seat-right .action-bubble {
+  margin-right: 115px;
 }
 
 .player-card {
@@ -576,14 +587,19 @@ body {
 .btn-open { background: linear-gradient(135deg, #9333ea, #6b21a8); }
 
 .self-bottom {
+  position: relative;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.35rem;
 }
 
+/* 己方名框固定在左下角、手牌正上方，不把倒數與出牌按鈕往上推 */
 .self-profile {
-  align-self: flex-start;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -1674,10 +1690,10 @@ body {
 /* 橫向手機固定尺寸排版（實體橫向 或 直向自動旋轉鎖定橫向 皆套用） */
 @media (max-height: 500px), (pointer: coarse) and (orientation: portrait) and (max-width: 920px) {
   .hud-bar {
-    padding: 0.2rem 0.5rem;
+    padding: 0.2rem max(0.5rem, env(safe-area-inset-right, 0px)) 0.2rem max(0.5rem, env(safe-area-inset-left, 0px));
   }
   .arena {
-    padding: 0.15rem 0.5rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.15rem max(0.6rem, env(safe-area-inset-right, 0px)) calc(0.25rem + env(safe-area-inset-bottom, 0px)) max(0.6rem, env(safe-area-inset-left, 0px));
     gap: 0.1rem;
   }
   .top-stage {
@@ -1694,10 +1710,18 @@ body {
   .bottom-cards .card { width: 24px; height: 32px; }
   .bottom-cards .card-center-art { display: none; }
   .mid-stage {
-    grid-template-columns: 158px 1fr 158px;
-    align-items: center;
-    margin-top: 16px;
+    grid-template-columns: 235px 1fr 235px;
+    align-items: start;
+    margin-top: 14px;
     min-height: 0;
+  }
+  .seat-left .played-zone,
+  .seat-left .action-bubble {
+    margin-left: 88px;
+  }
+  .seat-right .played-zone,
+  .seat-right .action-bubble {
+    margin-right: 88px;
   }
   .phase-banner {
     font-size: 0.68rem;
@@ -1708,7 +1732,7 @@ body {
     gap: 0.28rem;
   }
   .avatar { width: 25px; height: 25px; font-size: 0.85rem; }
-  .self-stage { gap: 0.08rem; }
+  .self-stage { gap: 0.12rem; }
   .self-played-row { min-height: 0; }
   .played-zone { min-height: 36px; }
   .played-zone .card { width: 42px; height: 60px; padding: 2px 3px; border-radius: 7px; }
@@ -1716,19 +1740,21 @@ body {
   .played-zone .card-rank { font-size: 0.76rem; }
   .played-zone .card-suit { font-size: 0.64rem; }
   .played-zone .card-center-art { font-size: 1rem; }
-  .controls-bar { min-height: 26px; gap: 0.35rem; }
+  .controls-bar { min-height: 26px; gap: 0.35rem; position: relative; z-index: 5; }
   .timer-ring { min-width: 42px; padding: 0.16rem 0.42rem; font-size: 0.72rem; }
   .game-btn { padding: 0.25rem 0.7rem; font-size: 0.74rem; }
   .self-bottom {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.15rem;
+    position: relative;
+    width: 100%;
   }
   .self-profile {
-    align-self: flex-start;
-    min-width: 132px;
-    max-width: 185px;
-    padding: 0.18rem 0.4rem;
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 4px);
+    z-index: 4;
+    min-width: 128px;
+    max-width: 175px;
+    padding: 0.18rem 0.38rem;
     flex-shrink: 0;
   }
   .hand-tray {

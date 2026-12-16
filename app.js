@@ -1082,6 +1082,7 @@
       el.resultModal.hidden = true;
       if (el.returnResultBtn) el.returnResultBtn.hidden = true;
       el.autoPlayBtn.hidden = true;
+      el.phaseBanner.hidden = false;
       el.phaseBanner.textContent = `叫牌階段：輪到 ${state.players[state.currentTurn].name}`;
       if (state.currentTurn === mySeat()) {
         renderBiddingButtons();
@@ -1122,10 +1123,7 @@
       if (state.lastPlay && state.lastPlayer >= 0) {
         renderPlayedBySeat(state.lastPlayer, state.lastPlay.cards);
       }
-      el.phaseBanner.textContent =
-        state.currentTurn === mySeat()
-          ? "輪到你出牌！"
-          : `等待 ${state.players[state.currentTurn].name} 出牌…`;
+      el.phaseBanner.hidden = true;
 
       if (state.currentTurn === mySeat() && !state.autoPlay) {
         state.hintList = AI.getHintList(
@@ -1268,6 +1266,7 @@
     renderHandTray();
     renderCardCounter();
     renderHud();
+    el.phaseBanner.hidden = false;
     el.phaseBanner.textContent = "歡樂連炸叫牌階段：請選擇叫地主或搶地主！";
     runLocalBiddingTurn();
   }
@@ -1401,7 +1400,7 @@
     renderCardCounter();
     renderHud();
     el.autoPlayBtn.hidden = false;
-    el.phaseBanner.textContent = `${ll.name} 成為地主！開局即打，金黃牌為炸彈／連炸！`;
+    el.phaseBanner.hidden = true;
     state.aiTimeoutId = setTimeout(() => runLocalPlayTurn(), 350);
   }
 
@@ -1496,7 +1495,11 @@
       const info = E.analyzeHand(selected, { allowComboChainBomb: true });
       const target = isLeading ? null : state.lastPlay.info;
       if (!info || !E.canBeat(info, target)) {
+        el.phaseBanner.hidden = false;
         el.phaseBanner.textContent = "所選牌型不合法或無法壓過上家！";
+        setTimeout(() => {
+          if (state.phase === "playing") el.phaseBanner.hidden = true;
+        }, 1600);
         return;
       }
       executePlay(seat, E.sortCards(selected), info);
@@ -1581,7 +1584,7 @@
     triggerPlayAudioAndFx(info);
     renderPlayers();
     renderHud();
-    el.phaseBanner.textContent = `${p.name} 打出：${info.label}`;
+    el.phaseBanner.hidden = true;
     if (p.hand.length === 1) showBubbleBySeat(playerIdx, "只剩 1 張！");
     else if (p.hand.length === 2) showBubbleBySeat(playerIdx, "只剩 2 張！");
     runLocalPlayTurn();
@@ -2177,6 +2180,44 @@
       tauntPanel.hidden = true;
     });
   }
+
+  // 全螢幕／隱藏瀏覽器工具列支援（Android Chrome／電腦自動全螢幕；iOS Safari 捲動收合＋引導）
+  const fullscreenBtn = document.getElementById("fullscreen-btn");
+  function tryEnterFullscreen(showIosHint = false) {
+    try {
+      window.scrollTo(0, 1);
+    } catch { /* ignore */ }
+    const docEl = document.documentElement;
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+    if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+      Promise.resolve(req.call(docEl)).catch(() => {
+        if (showIosHint) {
+          alert("iPhone Safari 隱藏工具列方式：\n1) 點網址列左側選單 →「隱藏工具列」\n2) 或按「分享 → 加入主畫面」，從桌面圖示打開即 100% 無工具列全螢幕！");
+        }
+      });
+    } else if (!req && showIosHint) {
+      alert("iPhone Safari 隱藏工具列方式：\n1) 點網址列左側選單 →「隱藏工具列」\n2) 或按「分享 → 加入主畫面」，從桌面圖示打開即 100% 無工具列全螢幕！");
+    }
+  }
+  if (fullscreenBtn) {
+    fullscreenBtn.addEventListener("click", () => {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) exit.call(document).catch(() => {});
+      } else {
+        tryEnterFullscreen(true);
+      }
+    });
+  }
+  // 進入遊戲首次點擊時自動嘗試進入全螢幕隱藏工具列（Android Chrome／平板即時生效）
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      const isTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (isTouch) tryEnterFullscreen(false);
+    },
+    { once: true, passive: true }
+  );
 
   syncSetupForm();
   renderHud();
