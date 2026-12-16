@@ -186,7 +186,7 @@
   }
 
   function getPublicMultiplier(includeCap = true) {
-    const baseMult = 2; // 初始倍數為 2
+    const baseMult = 3; // 初始倍數為 3
     const bidMult = Math.pow(2, state.grabCount);
     const raw = baseMult * bidMult * state.bombMult * state.springMult;
     if (includeCap && settings.cap > 0) {
@@ -797,6 +797,10 @@
       lastWinner: state.lastWinner,
       eventSeq: seq,
       lastEvent: extraEvent ? { ...extraEvent, seq } : null,
+      turnDeadline:
+        (state.phase === "bidding" || state.phase === "playing") && settings.turnTimer > 0
+          ? Date.now() + settings.turnTimer * 1000
+          : 0,
       updatedAt: Date.now(),
     };
   }
@@ -833,7 +837,7 @@
     state.round = 0;
     state.phase = "lobby";
     state.players = players;
-    state.matchMaxMult = 2;
+    state.matchMaxMult = 3;
     state.matchTotalBombs = 0;
     state.eventSeq = 0;
 
@@ -999,6 +1003,7 @@
       playsCount: Number(p.playsCount || 0),
       bombsPlayed: Number(p.bombsPlayed || 0),
     }));
+    state.turnDeadline = Number(data.turnDeadline || 0);
     state.bottom = data.bottom ? Object.values(data.bottom) : [];
     state.landlordIndex = data.landlordIndex ?? -1;
     state.currentTurn = data.currentTurn ?? 0;
@@ -1080,11 +1085,19 @@
       el.phaseBanner.textContent = `叫牌階段：輪到 ${state.players[state.currentTurn].name}`;
       if (state.currentTurn === mySeat()) {
         renderBiddingButtons();
-        startTurnCountdown(mySeat(), () => handleBidAction(mySeat(), false));
+        const remBid =
+          state.turnDeadline > 0
+            ? Math.max(1, Math.ceil((state.turnDeadline - Date.now()) / 1000))
+            : null;
+        startTurnCountdown(mySeat(), () => handleBidAction(mySeat(), false), remBid);
       } else {
         el.actionButtons.innerHTML = "";
         hideAllTurnPills();
-        showTurnPill(seatToSlot(state.currentTurn), true);
+        startOpponentCountdown(
+          seatToSlot(state.currentTurn),
+          state.bidCalledBy >= 0 ? "搶地主" : "叫地主",
+          state.turnDeadline
+        );
         // 房主負責執行 AI 座位叫牌
         if (online.mySeat === 0 && !state.players[state.currentTurn].isHuman) {
           const key = `bid-${state.round}-${state.bidStep}`;
@@ -1122,11 +1135,17 @@
         );
         state.hintCursor = 0;
         renderPlayButtons(isLeading);
-        startTurnCountdown(mySeat(), () => handleTimeoutHumanPlay(isLeading));
+        const remPlay =
+          state.turnDeadline > 0
+            ? Math.max(1, Math.ceil((state.turnDeadline - Date.now()) / 1000))
+            : null;
+        startTurnCountdown(mySeat(), () => handleTimeoutHumanPlay(isLeading), remPlay);
       } else {
         el.actionButtons.innerHTML = "";
         hideAllTurnPills();
-        if (state.currentTurn !== mySeat()) showTurnPill(seatToSlot(state.currentTurn), true);
+        if (state.currentTurn !== mySeat()) {
+          startOpponentCountdown(seatToSlot(state.currentTurn), "出牌", state.turnDeadline);
+        }
 
         const shouldRunAuto =
           (state.currentTurn === mySeat() && state.autoPlay) ||
@@ -1191,7 +1210,7 @@
     detachOnline();
     state.inMatch = true;
     state.round = 0;
-    state.matchMaxMult = 2;
+    state.matchMaxMult = 3;
     state.matchTotalBombs = 0;
     state.players = [
       { id: 0, name: getMyDisplayName(), isHuman: true, joined: true, coins: 0, hand: [], playsCount: 0, bombsPlayed: 0 },
@@ -1277,7 +1296,7 @@
     } else {
       el.actionButtons.innerHTML = "";
       el.timer0.hidden = true;
-      showTurnPill(seatToSlot(idx), true);
+      startOpponentCountdown(seatToSlot(idx), state.bidCalledBy >= 0 ? "搶地主" : "叫地主", 0);
       state.aiTimeoutId = setTimeout(() => {
         const want = AI.decideBid(state.players[idx].hand, state.bidCalledBy >= 0 ? 1 : 0);
         handleBidAction(idx, want);
@@ -1413,7 +1432,7 @@
     } else {
       el.actionButtons.innerHTML = "";
       el.timer0.hidden = true;
-      if (idx > 0) showTurnPill(seatToSlot(idx), true);
+      if (idx > 0) startOpponentCountdown(seatToSlot(idx), "出牌", 0);
       state.aiTimeoutId = setTimeout(() => {
         const chosen = AI.chooseAiPlay(state.players[idx].hand, {
           lastPlay: state.lastPlay,
@@ -1622,7 +1641,36 @@
     const pill = document.getElementById(`timer-${slot}`);
     if (!pill) return;
     pill.hidden = !visible;
+    pill.classList.remove("urgent");
     if (visible) pill.textContent = settings.turnTimer > 0 ? `${settings.turnTimer}秒思考中` : "思考中";
+  }
+
+  function startOpponentCountdown(slot, label, deadlineMs = 0) {
+    const pill = document.getElementById(`timer-${slot}`);
+    if (!pill) return;
+    pill.hidden = false;
+    pill.classList.remove("urgent");
+    if (settings.turnTimer <= 0) {
+      pill.textContent = `${label}中…`;
+      return;
+    }
+    const targetDeadline =
+      deadlineMs && deadlineMs > Date.now()
+        ? deadlineMs
+        : Date.now() + settings.turnTimer * 1000;
+
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((targetDeadline - Date.now()) / 1000));
+      pill.textContent = `${label} ${left}秒`;
+      pill.classList.toggle("urgent", left <= 5 && left > 0);
+      if (left <= 0 && state.turnIntervalId) {
+        clearInterval(state.turnIntervalId);
+        state.turnIntervalId = null;
+      }
+    };
+    tick();
+    if (state.turnIntervalId) clearInterval(state.turnIntervalId);
+    state.turnIntervalId = setInterval(tick, 250);
   }
 
   function hideAllTurnPills() {
@@ -1754,7 +1802,7 @@
     const raw = getPublicMultiplier(false);
     const capped = getPublicMultiplier(true);
     const rows = [
-      ["初始倍數", "×2"],
+      ["初始倍數", "×3"],
       [`搶地主次數（${state.grabCount} 次）`, `×${fmtNum(bidMult)}`],
       ["炸彈／火箭／連炸翻倍（×2～×32）", `×${fmtNum(state.bombMult)}`],
       ["春天（含反春 ×3）", `×${fmtNum(state.springMult)}`],

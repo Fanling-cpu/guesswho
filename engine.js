@@ -220,15 +220,31 @@
 
     const order = shuffleArray([0, 1, 2]);
     const modeRoll = Math.random();
+    let reserveBottom = null;
 
-    if (modeRoll < 0.45) {
+    if (modeRoll < 0.01) {
+      // 【傳說局：五嶽獨尊機會局】（約 1%）
+      // 一家起手拿 4連炸（16張）+ 相鄰第 5 個點數 1 張，而該第 5 點數其餘 3 張恰好在底牌；
+      // 只要搶到地主拿到 3 張底牌（17+3=20張），即可湊成「五嶽獨尊（五連炸 ×32）」！
+      const chain5 = pickConsecutiveRanks(5, false);
+      if (chain5) {
+        const fifthRank = Math.random() < 0.5 ? chain5[0] : chain5[4];
+        const fourRanks = chain5.filter((r) => r !== fifthRank);
+        for (const r of fourRanks) hands[order[0]].push(...takeRank(r));
+        const fifthCards = takeRank(fifthRank);
+        hands[order[0]].push(fifthCards[0]); // 第 17 張
+        reserveBottom = fifthCards.slice(1, 4); // 其餘 3 張放底牌
+      }
+      giveChainOrDoubleBomb(order[1], 0.8, true);
+      giveChainOrDoubleBomb(order[2], 0.75, true);
+    } else if (modeRoll < 0.46) {
       // 【均勢局 A：三家均勢雙炮／雙單炸】（45%）
       // 三家每人皆持有 雙炮齊響（2連炸）或 兩個單炸，確保牌力旗鼓相當
       const allChain = Math.random() < 0.65;
       for (const p of order) {
         giveChainOrDoubleBomb(p, allChain ? 0.92 : 0.55, true);
       }
-    } else if (modeRoll < 0.70) {
+    } else if (modeRoll < 0.75) {
       // 【均勢局 B：雙三連炸對轟局】（25%）
       // 兩家同持三連炸（讓農民與地主雙方都有三連炸互轟），第三家持雙炮或雙單炸
       const c1 = pickConsecutiveRanks(3, false);
@@ -241,7 +257,7 @@
       }
       giveChainOrDoubleBomb(order[2], 0.75, true);
     } else {
-      // 【變化局：自然起伏局】（30%）
+      // 【變化局：自然起伏局】（25%）
       // 偶爾出現四連炸或單邊三連炸，但其餘兩家仍保有雙炮或雙單炸可反打
       const bigLen = Math.random() < 0.38 ? 4 : 3;
       const bigChain = pickConsecutiveRanks(bigLen, true);
@@ -250,6 +266,10 @@
       }
       giveChainOrDoubleBomb(order[1], 0.7, false);
       giveChainOrDoubleBomb(order[2], 0.55, false);
+    }
+
+    if (reserveBottom) {
+      bottom.push(...reserveBottom);
     }
 
     // 剩餘非炸彈牌：整組切分為「三條（3張）」、「對子（2張）」與少量帶牌（1張），
