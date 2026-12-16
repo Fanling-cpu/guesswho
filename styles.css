@@ -1704,10 +1704,20 @@ body {
     position: fixed;
     top: 50%;
     left: 50%;
-    width: 100dvh;
-    height: 100dvw;
+    width: 100vh;
+    height: 100vw;
     transform: translate(-50%, -50%) rotate(90deg);
     transform-origin: center center;
+  }
+  /* 旋轉 90° 後，手機頂部狀態列變為左側、底部橫條變為右側，補上安全距離防重疊 */
+  #appShell .hud-bar {
+    padding-left: max(0.6rem, env(safe-area-inset-top, 0px));
+    padding-right: max(0.6rem, env(safe-area-inset-bottom, 0px));
+  }
+  #appShell .arena {
+    padding-left: max(0.6rem, env(safe-area-inset-top, 0px));
+    padding-right: max(0.6rem, env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0.35rem;
   }
 }
 
@@ -1754,6 +1764,9 @@ body {
   .seat-right .action-bubble {
     top: 8px;
     right: 148px;
+  }
+  .center-felt {
+    margin-top: 38px;
   }
   .phase-banner {
     font-size: 0.68rem;
@@ -1807,4 +1820,29 @@ body {
   .card-suit { font-size: 0.92rem; }
   .card-center-art { font-size: 1.65rem; }
   .chain-tag { font-size: 0.66rem; padding: 1px 6px; top: -12px; }
+}
+
+/* iPhone 實體橫向且未隱藏 Safari 工具列（可視高度 <= 330px）專屬防擠壓排版 */
+@media (max-height: 330px) {
+  .hud-bar { padding: 0.14rem 0.45rem; }
+  .mid-stage { margin-top: 6px; }
+  .center-felt { margin-top: 32px; }
+  .player-card { padding: 0.14rem 0.32rem; gap: 0.22rem; }
+  .avatar { width: 20px; height: 20px; font-size: 0.72rem; }
+  .player-name { font-size: 0.66rem; }
+  .player-coins, .card-back-count { font-size: 0.62rem; }
+  .self-profile {
+    padding: 0.14rem 0.32rem;
+    gap: 0.22rem;
+    bottom: calc(100% + 2px);
+  }
+  .controls-bar { min-height: 22px; }
+  .game-btn { padding: 0.18rem 0.58rem; font-size: 0.68rem; }
+  .timer-ring { padding: 0.12rem 0.36rem; font-size: 0.66rem; }
+  .hand-tray { min-height: 92px; padding: 12px 6px 2px; }
+  .card { width: 58px; height: 84px; padding: 3px 4px; border-radius: 8px; }
+  .hand-tray .card + .card { margin-left: -30px; }
+  .card-rank { font-size: 0.96rem; }
+  .card-suit { font-size: 0.78rem; }
+  .card-center-art { font-size: 1.35rem; }
 }

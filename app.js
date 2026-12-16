@@ -2272,6 +2272,28 @@
     { once: true, passive: true }
   );
 
+  // 精準同步手機直向旋轉時的 #appShell 尺寸（修正 iOS 加入主畫面 PWA 直向開啟時的綠邊錯位）
+  function syncRotatedShellSize() {
+    const shell = document.getElementById("appShell");
+    if (!shell) return;
+    const isCoarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (isCoarse && vh > vw && vw <= 920) {
+      shell.style.width = `${Math.ceil(vh)}px`;
+      shell.style.height = `${Math.ceil(vw)}px`;
+    } else {
+      shell.style.width = "";
+      shell.style.height = "";
+    }
+  }
+  syncRotatedShellSize();
+  window.addEventListener("resize", syncRotatedShellSize);
+  window.addEventListener("orientationchange", () => setTimeout(syncRotatedShellSize, 120));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncRotatedShellSize);
+  }
+
   syncSetupForm();
   renderHud();
   renderPlayers();
