@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#07131e" />
+  <link rel="manifest" href="./manifest.json?v=22" />
+  <title>飛行棋 · Miles的遊戲世界</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./firebase-shared.js?v=22"></script>
+  <style>
+    :root {
+      --bg1: #07131e;
+      --bg2: #0f2438;
+      --panel: rgba(11, 26, 40, 0.92);
+      --gold: #fbbf24;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --blue: #3b82f6;
+      --green: #22c55e;
+      --font: "PingFang TC", "PingFang HK", "Microsoft JhengHei", -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      font-family: var(--font);
+      color: var(--text);
+      background: radial-gradient(circle at 20% 10%, #163754, var(--bg1) 70%);
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部列 */
+    .topbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding: 0.45rem 0.75rem;
+      background: rgba(5, 14, 24, 0.9);
+      border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .topbar::-webkit-scrollbar { display: none; }
+    .tb-group {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+    .logo {
+      font-weight: 900;
+      font-size: 0.96rem;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+    .pill {
+      font-size: 0.76rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      white-space: nowrap;
+    }
+    .btn {
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 0.34rem 0.72rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--gold); color: #fef08a; }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn.primary {
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      border-color: transparent;
+      color: #1c1003;
+      font-weight: 900;
+    }
+    .btn.danger {
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+
+    /* 主遊戲區 */
+    .stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 0.6rem;
+      overflow: hidden;
+    }
+
+    /* 棋盤容器 */
+    .board-wrap {
+      position: relative;
+      width: min(86dvh, 94vw, 660px);
+      height: min(86dvh, 94vw, 660px);
+      flex-shrink: 0;
+      border-radius: 18px;
+      background: #f8fafc;
+      padding: 6px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(251, 191, 36, 0.45);
+    }
+
+    #board-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 12px;
+    }
+
+    .token-layer {
+      position: absolute;
+      inset: 6px;
+      pointer-events: none;
+    }
+
+    .plane-token {
+      position: absolute;
+      width: 6.2%;
+      height: 6.2%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(12px, 2.3vmin, 20px);
+      font-weight: 900;
+      border: 2.5px solid #fff;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+      transition: left 0.24s cubic-bezier(0.25, 0.9, 0.35, 1), top 0.24s cubic-bezier(0.25, 0.9, 0.35, 1), transform 0.16s ease;
+      z-index: 5;
+      pointer-events: auto;
+      cursor: default;
+    }
+
+    .plane-token.c0 { background: radial-gradient(circle at 30% 30%, #fca5a5, #dc2626); color: #fff; }
+    .plane-token.c1 { background: radial-gradient(circle at 30% 30%, #fef08a, #ca8a04); color: #1c1003; }
+    .plane-token.c2 { background: radial-gradient(circle at 30% 30%, #93c5fd, #2563eb); color: #fff; }
+    .plane-token.c3 { background: radial-gradient(circle at 30% 30%, #86efac, #16a34a); color: #052e16; }
+
+    .plane-token.movable {
+      cursor: pointer;
+      z-index: 15;
+      border-color: #fef08a;
+      animation: planePulse 0.65s ease-in-out infinite alternate;
+    }
+
+    @keyframes planePulse {
+      0% { transform: translate(-50%, -50%) scale(1.06); box-shadow: 0 0 12px #facc15, 0 0 0 3px rgba(250, 204, 21, 0.6); }
+      100% { transform: translate(-50%, -50%) scale(1.26); box-shadow: 0 0 22px #fde047, 0 0 0 5px rgba(250, 204, 21, 0.9); }
+    }
+
+    .plane-num {
+      position: absolute;
+      bottom: -4px;
+      right: -4px;
+      min-width: 14px;
+      height: 14px;
+      padding: 0 3px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #fde68a;
+      font-size: 9px;
+      line-height: 14px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    /* 側邊控制面板 */
+    .side-panel {
+      width: 280px;
+      max-height: 86dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      background: var(--panel);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 16px;
+      padding: 0.8rem;
+      overflow-y: auto;
+    }
+
+    .players-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+    }
+
+    .p-badge {
+      border-radius: 10px;
+      padding: 0.45rem 0.55rem;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      font-size: 0.78rem;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .p-badge.active {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.14);
+    }
+    .p-badge.inactive { opacity: 0.35; }
+    .p-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+    .p-name {
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .p-prog {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* 骰子操作區 */
+    .dice-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.7rem;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .dice-face {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #ffffff, #e2e8f0);
+      color: #0f172a;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 10px;
+      gap: 4px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 -3px 0 #cbd5e1;
+      cursor: pointer;
+    }
+    .dice-face.rolling {
+      animation: diceSpin 0.32s linear infinite;
+    }
+    @keyframes diceSpin {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.12); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    .pip {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #0f172a;
+      opacity: 0;
+    }
+    .pip.on { opacity: 1; }
+    .pip.red { background: #dc2626; }
+
+    .roll-btn {
+      width: 100%;
+      padding: 0.65rem 1rem;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      color: #1c1003;
+      font-size: 0.98rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(217, 119, 6, 0.4);
+    }
+    .roll-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .status-log {
+      font-size: 0.82rem;
+      line-height: 1.45;
+      text-align: center;
+      color: #fef08a;
+      min-height: 2.4em;
+      padding: 0.45rem 0.55rem;
+      border-radius: 10px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.22);
+    }
+
+    .mini-rules {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.5;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.5rem 0.6rem;
+      border-radius: 10px;
+    }
+
+    /* 彈窗 */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(3, 10, 18, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-bg[hidden], [hidden] { display: none !important; }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #0c1d2e;
+      border: 1.5px solid var(--gold);
+      border-radius: 18px;
+      padding: 1.15rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    .modal-card h2 {
+      margin: 0 0 0.25rem;
+      font-size: 1.2rem;
+      color: var(--gold);
+    }
+    .modal-sub {
+      margin: 0 0 0.9rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .cfg-sec {
+      margin-bottom: 0.85rem;
+      padding: 0.7rem;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .cfg-lbl {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #fde68a;
+      margin-bottom: 0.45rem;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .chip {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 0.32rem 0.78rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #1c1003;
+    }
+    .join-row {
+      display: flex;
+      gap: 0.45rem;
+      margin-top: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .join-row input {
+      flex: 1;
+      min-width: 130px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 8px;
+      padding: 0.45rem 0.6rem;
+      color: #fff;
+      font-size: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      text-align: center;
+    }
+    .room-code-big {
+      text-align: center;
+      font-size: 2.1rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      color: var(--gold);
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px dashed var(--gold);
+      border-radius: 12px;
+      padding: 0.6rem;
+      margin: 0.75rem 0;
+      font-family: ui-monospace, Menlo, monospace;
+    }
+    .lobby-seats {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin-bottom: 0.9rem;
+      font-size: 0.86rem;
+    }
+    .lobby-seats div {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 0.45rem 0.7rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* 手機直向響應式 */
+    @media (max-width: 860px) and (orientation: portrait) {
+      .stage {
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 0.5rem;
+        padding: 0.45rem;
+      }
+      .board-wrap {
+        width: min(94vw, 56dvh);
+        height: min(94vw, 56dvh);
+      }
+      .side-panel {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        padding: 0.55rem;
+        gap: 0.45rem;
+      }
+      .dice-box {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 0.45rem 0.65rem;
+      }
+      .dice-face { width: 52px; height: 52px; padding: 7px; border-radius: 12px; }
+      .roll-btn { flex: 1; padding: 0.55rem 0.8rem; font-size: 0.9rem; }
+      .mini-rules { display: none; }
+    }
+
+    /* 手機橫向響應式 */
+    @media (max-height: 520px) and (orientation: landscape) {
+      .topbar { padding: 0.25rem 0.5rem; }
+      .stage { padding: 0.3rem 0.5rem; gap: 0.65rem; }
+      .board-wrap {
+        width: min(84dvh, 52vw);
+        height: min(84dvh, 52vw);
+      }
+      .side-panel {
+        width: 250px;
+        max-height: 84dvh;
+        padding: 0.45rem;
+        gap: 0.4rem;
+      }
+      .dice-face { width: 48px; height: 48px; padding: 6px; }
+      .mini-rules { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="tb-group">
+      <a class="btn" href="./index.html">← Miles的遊戲世界</a>
+      <span class="logo">✈️ 飛行棋</span>
+      <span class="pill" id="hud-mode">準備開局</span>
+      <span class="pill" id="hud-room" hidden>房號：—</span>
+    </div>
+    <div class="tb-group">
+      <button class="btn" id="sound-btn">音效：開</button>
+      <button class="btn danger" id="end-btn" hidden>結束對局</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="board-wrap">
+      <svg id="board-svg" viewBox="0 0 1500 1500" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="token-layer" id="token-layer"></div>
+    </div>
+
+    <aside class="side-panel">
+      <div class="players-list" id="players-list"></div>
+
+      <div class="status-log" id="status-log">請先設定房間開始飛行棋！</div>
+
+      <div class="dice-box">
+        <div class="dice-face" id="dice-face" title="點擊擲骰">
+          <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+          <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+          <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+        </div>
+        <button class="roll-btn" id="roll-btn" disabled>🎲 擲骰子</button>
+      </div>
+
+      <div class="mini-rules">
+        <strong>正宗港式飛行棋規則：</strong><br />
+        • 擲 <strong>6</strong>（或速戰 5/6）起飛，擲 6 獎勵再擲一次<br />
+        • 連續三次 <strong>6</strong> 觸發「三六返基地」<br />
+        • 踏中同色格自動<strong>跳前 4 格</strong>；踏中專屬航線格直接<strong>飛躍 12 格</strong>並撞落航線敵機<br />
+        • 撞中敵機打返基地；4 架飛機全部精準抵達終點即勝出！
+      </div>
+    </aside>
+  </main>
+
+  <!-- 開房 / 設定視窗 -->
+  <div class="modal-bg" id="setup-modal">
+    <div class="modal-card">
+      <h2>✈️ 經典港式飛行棋</h2>
+      <p class="modal-sub">1～4 人單機／即時連線對戰 · 不足人數自動補 AI</p>
+
+      <div class="cfg-sec">
+        <label class="cfg-lbl">對戰總人數</label>
+        <div class="chips" id="total-chips">
+          <button type="button" class="chip active" data-total="4">4 人混戰（紅黃藍綠）</button>
+          <button type="button" class="chip" data-total="2">2 人對角（紅 vs 藍）</button>
+        </div>
+      </div>
+
+      <div class="cfg-sec">
+        <label class="cfg-lbl">真人玩家人數</label>
+        <div class="chips" id="human-chips">
+          <button type="button" class="chip active" data-humans="1">1 人（單機 + AI）</button>
+          <button type="button" class="chip" data-humans="2">2 人連線</button>
+          <button type="button" class="chip" data-humans="3">3 人連線</button>
+          <button type="button" class="chip" data-humans="4">4 人連線</button>
+        </div>
+        <div class="join-row">
+          <input type="text" id="join-code-input" maxlength="5" placeholder="輸入 5 位房號" />
+          <button type="button" class="btn" id="join-room-btn">加入房間 ▶</button>
+        </div>
+        <button type="button" class="btn primary" id="rejoin-room-btn" hidden style="width:100%;margin-top:0.5rem;">▶️ 重新加入房間</button>
+      </div>
+
+      <div class="cfg-sec">
+        <label class="cfg-lbl">起飛規則</label>
+        <div class="chips" id="takeoff-chips">
+          <button type="button" class="chip active" data-takeoff="6">經典：擲 6 起飛</button>
+          <button type="button" class="chip" data-takeoff="56">速戰：擲 5 或 6 起飛</button>
+        </div>
+      </div>
+
+      <button type="button" class="btn primary" id="start-btn" style="width:100%;padding:0.7rem;font-size:1rem;">開始起飛 ▶</button>
+    </div>
+  </div>
+
+  <!-- 連線等待大廳 -->
+  <div class="modal-bg" id="lobby-modal" hidden>
+    <div class="modal-card">
+      <h2>✈️ 飛行棋連線房間</h2>
+      <p class="modal-sub">將以下 5 位房號傳給朋友加入，全員入齊即自動開始！</p>
+      <div class="room-code-big" id="lobby-code">-----</div>
+      <div class="lobby-seats" id="lobby-seats"></div>
+      <button type="button" class="btn danger" id="leave-lobby-btn" style="width:100%;">離開房間</button>
+    </div>
+  </div>
+
+  <!-- 勝負結算 -->
+  <div class="modal-bg" id="win-modal" hidden>
+    <div class="modal-card" style="text-align:center;">
+      <div style="font-size:3.2rem;margin-bottom:0.3rem;">🏆</div>
+      <h2 id="win-title">紅隊勝出！</h2>
+      <p class="modal-sub" id="win-sub">4 架飛機全數抵達終點！</p>
+      <div style="display:flex;gap:0.6rem;margin-top:1rem;">
+        <button type="button" class="btn" id="win-menu-btn" style="flex:1;">返回設定</button>
+        <button type="button" class="btn primary" id="win-rematch-btn" style="flex:1;">再玩一局 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+      const Auth = window.MilesAuth || null;
+
+      /* =========================================================
+         棋盤幾何（標準 15×15 經典四色飛行棋：外圈 52 格＋四條終點跑道）
+         ========================================================= */
+      const COLORS = [
+        { id: 0, name: "紅隊", hex: "#ef4444", light: "#fecaca", dark: "#b91c1c" },
+        { id: 1, name: "黃隊", hex: "#eab308", light: "#fef08a", dark: "#a16207" },
+        { id: 2, name: "藍隊", hex: "#3b82f6", light: "#bfdbfe", dark: "#1d4ed8" },
+        { id: 3, name: "綠隊", hex: "#22c55e", light: "#bbf7d0", dark: "#15803d" },
+      ];
+
+      // 順時針外圈 52 格座標 (col, row) 0..14
+      const RING = [
+        [0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [5, 6],
+        [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0],
+        [7, 0], [8, 0],
+        [8, 1], [8, 2], [8, 3], [8, 4], [8, 5],
+        [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6],
+        [14, 7], [14, 8],
+        [13, 8], [12, 8], [11, 8], [10, 8], [9, 8],
+        [8, 9], [8, 10], [8, 11], [8, 12], [8, 13], [8, 14],
+        [7, 14], [6, 14],
+        [6, 13], [6, 12], [6, 11], [6, 10], [6, 9],
+        [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+        [0, 7],
+      ];
+
+      // 每一格顏色 (0=紅, 1=黃, 2=藍, 3=綠)，剛好令各隊終點入口(51,12,25,38)及飛躍點(19,32,45,6)為己方同色
+      const RING_COLOR = RING.map((_, idx) => (idx + 1) % 4);
+
+      // 各隊起飛第一步落點索引（外圈 index）
+      const START_IDX = [1, 14, 27, 40];
+
+      // 停機坪 4 架飛機停放位置（格座標中心）
+      const HANGAR_SLOTS = [
+        [[1.4, 1.4], [3.6, 1.4], [1.4, 3.6], [3.6, 3.6]],     // 紅（左上）
+        [[10.4, 1.4], [12.6, 1.4], [10.4, 3.6], [12.6, 3.6]], // 黃（右上）
+        [[10.4, 10.4], [12.6, 10.4], [10.4, 12.6], [12.6, 12.6]], // 藍（右下）
+        [[1.4, 10.4], [3.6, 10.4], [1.4, 12.6], [3.6, 12.6]], // 綠（左下）
+      ];
+
+      // 起飛待機位（step === 0）
+      const LAUNCH_PAD = [
+        [0.45, 5.2],   // 紅
+        [9.8, 0.45],   // 黃
+        [14.55, 9.8],  // 藍
+        [5.2, 14.55],  // 綠
+      ];
+
+      // 終點跑道（step 52..56）及終點（step 57）
+      const HOME_RUNWAY = [
+        [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6.2, 7]],     // 紅向右入中心
+        [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6.2]],     // 黃向下入中心
+        [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [7.8, 7]], // 藍向左入中心
+        [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 7.8]], // 綠向上入中心
+      ];
+
+      // 虛線飛躍航線：起點 step=19 → 終點 step=31（跨越對家終點跑道第 56 步格！）
+      // 紅(0)飛過藍(2)的(9,7)=藍step56；黃(1)飛過綠(3)的(7,9)=綠step56；藍(2)飛過紅(0)的(5,7)=紅step56；綠(3)飛過黃(1)的(7,5)=黃step56
+      const SHORTCUT_CROSS_ENEMY = [2, 3, 0, 1];
+      const SHORTCUT_CROSS_STEP = 56;
+
+      function stepToRingIdx(colorId, step) {
+        if (step < 1 || step > 51) return -1;
+        return (START_IDX[colorId] + (step - 1)) % 52;
+      }
+
+      function getPieceCoords(colorId, pieceIdx, step) {
+        if (step === -1) return HANGAR_SLOTS[colorId][pieceIdx];
+        if (step === 0) return LAUNCH_PAD[colorId];
+        if (step >= 1 && step <= 51) return RING[stepToRingIdx(colorId, step)];
+        const homeIdx = Math.min(5, Math.max(0, step - 52));
+        return HOME_RUNWAY[colorId][homeIdx];
+      }
+
+      /* =========================================================
+         Web Audio 即時音效引擎
+         ========================================================= */
+      let audioCtx = null;
+      let muted = false;
+      function getAC() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+      function beep(freq, dur, type = "sine", vol = 0.14, delay = 0) {
+        const ac = getAC();
+        if (!ac) return;
+        const t = ac.currentTime + delay;
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+      }
+      const SFX = {
+        dice: () => { for (let i = 0; i < 4; i++) beep(360 + i * 90, 0.05, "triangle", 0.09, i * 0.055); },
+        hop: () => beep(520, 0.08, "sine", 0.12),
+        jump: () => { beep(560, 0.1, "triangle", 0.14, 0); beep(780, 0.14, "triangle", 0.15, 0.08); },
+        fly: () => { [440, 587, 784, 1046].forEach((f, i) => beep(f, 0.14, "sawtooth", 0.09, i * 0.06)); },
+        crash: () => { beep(190, 0.22, "sawtooth", 0.2, 0); beep(110, 0.28, "square", 0.18, 0.08); },
+        finish: () => { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, "triangle", 0.15, i * 0.07)); },
+        win: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => beep(f, 0.28, "triangle", 0.18, i * 0.09)); },
+      };
+
+      /* =========================================================
+         繪製精準 15×15 SVG 飛行棋盤
+         ========================================================= */
+      function drawBoardSvg() {
+        const svg = document.getElementById("board-svg");
+        const parts = [];
+        parts.push(`<rect x="0" y="0" width="1500" height="1500" rx="28" fill="#f8fafc"/>`);
+
+        // 四角停機坪
+        const hangars = [
+          { c: 0, x: 20, y: 20 },
+          { c: 1, x: 920, y: 20 },
+          { c: 2, x: 920, y: 920 },
+          { c: 3, x: 20, y: 920 },
+        ];
+        for (const h of hangars) {
+          const col = COLORS[h.c];
+          parts.push(`<rect x="${h.x}" y="${h.y}" width="560" height="560" rx="44" fill="${col.hex}" stroke="${col.dark}" stroke-width="8"/>`);
+          parts.push(`<rect x="${h.x + 48}" y="${h.y + 48}" width="464" height="464" rx="34" fill="#ffffff" fill-opacity="0.93"/>`);
+          for (const [cx, cy] of HANGAR_SLOTS[h.c]) {
+            parts.push(`<circle cx="${cx * 100 + 50}" cy="${cy * 100 + 50}" r="58" fill="${col.light}" stroke="${col.hex}" stroke-width="6"/>`);
+          }
+          // 起飛點標記
+          const [lx, ly] = LAUNCH_PAD[h.c];
+          parts.push(`<circle cx="${lx * 100 + 50}" cy="${ly * 100 + 50}" r="34" fill="${col.hex}" stroke="#fff" stroke-width="5"/>`);
+          parts.push(`<text x="${lx * 100 + 50}" y="${ly * 100 + 58}" text-anchor="middle" fill="#fff" font-size="24" font-weight="900">起</text>`);
+        }
+
+        // 外圈 52 格
+        RING.forEach(([c, r], idx) => {
+          const cid = RING_COLOR[idx];
+          const col = COLORS[cid];
+          const x = c * 100 + 6;
+          const y = r * 100 + 6;
+          parts.push(`<rect x="${x}" y="${y}" width="88" height="88" rx="16" fill="${col.hex}" stroke="#ffffff" stroke-width="4"/>`);
+          // 專屬航線飛躍起點標示（idx: 19=紅, 32=黃, 45=藍, 6=綠）
+          if (idx === 19 || idx === 32 || idx === 45 || idx === 6) {
+            parts.push(`<circle cx="${c * 100 + 50}" cy="${r * 100 + 50}" r="22" fill="#ffffff" fill-opacity="0.32"/>`);
+            parts.push(`<text x="${c * 100 + 50}" y="${r * 100 + 60}" text-anchor="middle" fill="#fff" font-size="30" font-weight="900">✈</text>`);
+          }
+        });
+
+        // 四條終點跑道（各 5 格）
+        for (let cid = 0; cid < 4; cid++) {
+          const col = COLORS[cid];
+          for (let k = 0; k < 5; k++) {
+            const [c, r] = HOME_RUNWAY[cid][k];
+            parts.push(`<rect x="${c * 100 + 8}" y="${r * 100 + 8}" width="84" height="84" rx="16" fill="${col.light}" stroke="${col.hex}" stroke-width="6"/>`);
+          }
+        }
+
+        // 4 條虛線飛躍航線箭頭
+        const shortcuts = [
+          { c: 0, x1: 950, y1: 685, x2: 950, y2: 815 }, // 紅向下飛過藍跑道
+          { c: 1, x1: 815, y1: 950, x2: 685, y2: 950 }, // 黃向左飛過綠跑道
+          { c: 2, x1: 550, y1: 815, x2: 550, y2: 685 }, // 藍向上飛過紅跑道
+          { c: 3, x1: 685, y1: 550, x2: 815, y2: 550 }, // 綠向右飛過黃跑道
+        ];
+        for (const s of shortcuts) {
+          parts.push(`<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="${COLORS[s.c].hex}" stroke-width="14" stroke-dasharray="18 12" stroke-linecap="round"/>`);
+        }
+
+        // 中央終點四色三角區
+        parts.push(`<polygon points="600,600 750,750 600,900" fill="${COLORS[0].hex}" stroke="#fff" stroke-width="5"/>`);
+        parts.push(`<polygon points="600,600 900,600 750,750" fill="${COLORS[1].hex}" stroke="#fff" stroke-width="5"/>`);
+        parts.push(`<polygon points="900,600 900,900 750,750" fill="${COLORS[2].hex}" stroke="#fff" stroke-width="5"/>`);
+        parts.push(`<polygon points="600,900 900,900 750,750" fill="${COLORS[3].hex}" stroke="#fff" stroke-width="5"/>`);
+        parts.push(`<circle cx="750" cy="750" r="54" fill="#0f172a" stroke="#fbbf24" stroke-width="6"/>`);
+        parts.push(`<text x="750" y="766" text-anchor="middle" fill="#fde047" font-size="44">🏆</text>`);
+
+        svg.innerHTML = parts.join("");
+      }
+
+      /* =========================================================
+         骰子點數渲染
+         ========================================================= */
+      const DICE_PIPS = {
+        1: [4],
+        2: [0, 8],
+        3: [0, 4, 8],
+        4: [0, 2, 6, 8],
+        5: [0, 2, 4, 6, 8],
+        6: [0, 2, 3, 5, 6, 8],
+      };
+      const diceFaceEl = document.getElementById("dice-face");
+      function renderDice(val, rolling = false) {
+        diceFaceEl.classList.toggle("rolling", rolling);
+        const pips = diceFaceEl.querySelectorAll(".pip");
+        const onSet = new Set(DICE_PIPS[val] || [4]);
+        pips.forEach((p, i) => {
+          p.classList.toggle("on", onSet.has(i));
+          p.classList.toggle("red", val === 1 || val === 4 || val === 6);
+        });
+      }
+
+      /* =========================================================
+         遊戲狀態與連線同步（使用 /rooms/LUDO_<5碼>，免改 Firebase 規則）
+         ========================================================= */
+      const OKEY = "ludo_online_v1";
+      const ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+      const cfg = { totalPlayers: 4, humanCount: 1, takeoff: "6" };
+      const online = { active: false, code: "", mySeat: 0, ref: null, lastRev: -1, aiKey: "" };
+      let aiTimer = null;
+
+      let G = {
+        active: false,
+        phase: "idle", // idle | lobby | roll | move | over
+        takeoff: "6",
+        activeSeats: [0, 1, 2, 3],
+        players: [],   // { id, name, isHuman, joined, pieces: [-1,-1,-1,-1] }
+        turnIdx: 0,    // index into activeSeats
+        dice: 6,
+        sixStreak: 0,
+        lastMovedPiece: -1,
+        winner: -1,
+        msg: "請設定房間開始飛行棋！",
+        rev: 0,
+      };
+
+      const el = {
+        hudMode: document.getElementById("hud-mode"),
+        hudRoom: document.getElementById("hud-room"),
+        soundBtn: document.getElementById("sound-btn"),
+        endBtn: document.getElementById("end-btn"),
+        playersList: document.getElementById("players-list"),
+        statusLog: document.getElementById("status-log"),
+        rollBtn: document.getElementById("roll-btn"),
+        tokenLayer: document.getElementById("token-layer"),
+        setupModal: document.getElementById("setup-modal"),
+        lobbyModal: document.getElementById("lobby-modal"),
+        lobbyCode: document.getElementById("lobby-code"),
+        lobbySeats: document.getElementById("lobby-seats"),
+        leaveLobbyBtn: document.getElementById("leave-lobby-btn"),
+        winModal: document.getElementById("win-modal"),
+        winTitle: document.getElementById("win-title"),
+        winSub: document.getElementById("win-sub"),
+        winMenuBtn: document.getElementById("win-menu-btn"),
+        winRematchBtn: document.getElementById("win-rematch-btn"),
+        joinCodeInput: document.getElementById("join-code-input"),
+        joinRoomBtn: document.getElementById("join-room-btn"),
+        rejoinRoomBtn: document.getElementById("rejoin-room-btn"),
+        startBtn: document.getElementById("start-btn"),
+      };
+
+      function myName() {
+        return (Auth && Auth.getCurrentUsername()) || "你";
+      }
+      function mySeat() {
+        return online.active ? online.mySeat : G.activeSeats[0];
+      }
+      function currentColorId() {
+        return G.activeSeats[G.turnIdx] ?? 0;
+      }
+      function clearAiTimer() {
+        if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      }
+      function canTakeoff(dice) {
+        return G.takeoff === "56" ? dice === 5 || dice === 6 : dice === 6;
+      }
+
+      /* 合法移動清單 */
+      function getMovablePieces(colorId, dice) {
+        const p = G.players[colorId];
+        if (!p) return [];
+        const list = [];
+        for (let i = 0; i < 4; i++) {
+          const s = p.pieces[i];
+          if (s === 57) continue;
+          if (s === -1) {
+            if (canTakeoff(dice)) list.push(i);
+          } else {
+            list.push(i);
+          }
+        }
+        return list;
+      }
+
+      /* 撞機判定（單機撞敵機打返基地；撞敵方疊機則同歸於盡） */
+      function resolveCrashAtRing(myColor, myPieceIdx, ringIdx) {
+        let crashedNames = [];
+        let mutualCrash = false;
+        for (const cid of G.activeSeats) {
+          if (cid === myColor) continue;
+          const enemy = G.players[cid];
+          const hits = [];
+          for (let j = 0; j < 4; j++) {
+            if (stepToRingIdx(cid, enemy.pieces[j]) === ringIdx) hits.push(j);
+          }
+          if (hits.length === 1) {
+            enemy.pieces[hits[0]] = -1;
+            crashedNames.push(`${COLORS[cid].name} ${hits[0] + 1}號機`);
+          } else if (hits.length >= 2) {
+            // 撞上敵方疊機：全部返基地！
+            hits.forEach((j) => { enemy.pieces[j] = -1; });
+            G.players[myColor].pieces[myPieceIdx] = -1;
+            mutualCrash = true;
+            crashedNames.push(`${COLORS[cid].name}疊機（同歸於盡）`);
+          }
+        }
+        return { crashedNames, mutualCrash };
+      }
+
+      /* 執行移動（包含起飛、跳格 +4、航線飛躍 +12、跨跑道撞敵機、精準回彈、勝出判定） */
+      function applyPieceMove(colorId, pieceIdx) {
+        const p = G.players[colorId];
+        const dice = G.dice;
+        const oldStep = p.pieces[pieceIdx];
+        let events = [];
+        let soundType = "hop";
+
+        if (oldStep === -1) {
+          p.pieces[pieceIdx] = 0; // 起飛至起飛待機位
+          events.push(`${p.name}（${COLORS[colorId].name}）${pieceIdx + 1}號機起飛！`);
+          soundType = "jump";
+        } else {
+          let next = oldStep + dice;
+          if (next > 57) {
+            next = 57 - (next - 57); // 超出終點回彈
+            events.push(`超過終點回彈至第 ${next} 步`);
+          }
+          p.pieces[pieceIdx] = next;
+
+          // 外圈撞機／同色跳格／航線飛躍
+          if (next >= 1 && next <= 51) {
+            const r1 = stepToRingIdx(colorId, next);
+            const c1 = resolveCrashAtRing(colorId, pieceIdx, r1);
+            if (c1.crashedNames.length) {
+              events.push(`💥 撞落 ${c1.crashedNames.join("、")}！`);
+              soundType = "crash";
+            }
+
+            // 若沒同歸於盡且踏中同色格（非終點入口 step 51）
+            if (!c1.mutualCrash && p.pieces[pieceIdx] === next && next < 51 && RING_COLOR[r1] === colorId) {
+              // 情況 A：先跳 4 格到達飛躍點 (15 -> 19 -> 31)
+              if (next === 15) {
+                next = 19;
+                p.pieces[pieceIdx] = next;
+                const cMid = resolveCrashAtRing(colorId, pieceIdx, stepToRingIdx(colorId, next));
+                if (!cMid.mutualCrash) {
+                  // 接續飛躍 +12 格
+                  const crossEnemy = SHORTCUT_CROSS_ENEMY[colorId];
+                  if (G.players[crossEnemy]) {
+                    G.players[crossEnemy].pieces.forEach((es, idx) => {
+                      if (es === SHORTCUT_CROSS_STEP) {
+                        G.players[crossEnemy].pieces[idx] = -1;
+                        events.push(`💥 飛躍擊落 ${COLORS[crossEnemy].name}跑道機！`);
+                      }
+                    });
+                  }
+                  next = 31;
+                  p.pieces[pieceIdx] = next;
+                  resolveCrashAtRing(colorId, pieceIdx, stepToRingIdx(colorId, next));
+                  events.push(`🚀 連環跳格＋飛躍航線！`);
+                  soundType = "fly";
+                }
+              } else if (next === 19) {
+                // 情況 B：直接踏中專屬飛躍點 (19 -> 31 -> 35)
+                const crossEnemy = SHORTCUT_CROSS_ENEMY[colorId];
+                if (G.players[crossEnemy]) {
+                  G.players[crossEnemy].pieces.forEach((es, idx) => {
+                    if (es === SHORTCUT_CROSS_STEP) {
+                      G.players[crossEnemy].pieces[idx] = -1;
+                      events.push(`💥 飛躍擊落 ${COLORS[crossEnemy].name}跑道機！`);
+                    }
+                  });
+                }
+                next = 31;
+                p.pieces[pieceIdx] = next;
+                const cFly = resolveCrashAtRing(colorId, pieceIdx, stepToRingIdx(colorId, next));
+                if (!cFly.mutualCrash) {
+                  next = 35;
+                  p.pieces[pieceIdx] = next;
+                  resolveCrashAtRing(colorId, pieceIdx, stepToRingIdx(colorId, next));
+                }
+                events.push(`✈️ 航線飛躍 12 格＋同色再跳！`);
+                soundType = "fly";
+              } else if (next <= 47) {
+                // 一般同色跳格 +4
+                next += 4;
+                p.pieces[pieceIdx] = next;
+                const c2 = resolveCrashAtRing(colorId, pieceIdx, stepToRingIdx(colorId, next));
+                if (c2.crashedNames.length) events.push(`💥 跳格撞落 ${c2.crashedNames.join("、")}！`);
+                events.push(`✨ 同色跳前 4 格！`);
+                if (soundType !== "crash") soundType = "jump";
+              }
+            }
+          } else if (next === 57) {
+            events.push(`🏁 ${p.name} ${pieceIdx + 1}號機抵達終點！`);
+            soundType = "finish";
+          }
+        }
+
+        G.lastMovedPiece = pieceIdx;
+        if (SFX[soundType]) SFX[soundType]();
+
+        // 檢查是否全部 4 架到達終點
+        if (p.pieces.every((s) => s === 57)) {
+          G.phase = "over";
+          G.winner = colorId;
+          G.msg = `🏆 ${p.name}（${COLORS[colorId].name}）4 架飛機全數抵達終點，大獲全勝！`;
+          SFX.win();
+          commitState();
+          return;
+        }
+
+        // 擲出 6 可再擲一次，否則換下一位
+        if (dice === 6) {
+          G.phase = "roll";
+          G.msg = `${events.join(" ") || `${p.name} 移動完成`} · 擲出 6 獎勵再擲一次！`;
+        } else {
+          G.sixStreak = 0;
+          G.turnIdx = (G.turnIdx + 1) % G.activeSeats.length;
+          G.phase = "roll";
+          const nextP = G.players[currentColorId()];
+          G.msg = `${events.join(" ") || `${p.name} 移動完成`} · 輪到 ${nextP.name}（${COLORS[nextP.id].name}）`;
+        }
+        commitState();
+      }
+
+      /* 擲骰子 */
+      function performRoll(colorId) {
+        if (G.phase !== "roll" || currentColorId() !== colorId) return;
+        SFX.dice();
+        renderDice(G.dice, true);
+        el.rollBtn.disabled = true;
+
+        setTimeout(() => {
+          const val = 1 + Math.floor(Math.random() * 6);
+          G.dice = val;
+          renderDice(val, false);
+          const p = G.players[colorId];
+
+          if (val === 6) {
+            G.sixStreak = (G.sixStreak || 0) + 1;
+            if (G.sixStreak >= 3) {
+              // 經典港式：三六返基地！
+              if (G.lastMovedPiece >= 0 && p.pieces[G.lastMovedPiece] > -1 && p.pieces[G.lastMovedPiece] < 57) {
+                p.pieces[G.lastMovedPiece] = -1;
+              }
+              SFX.crash();
+              G.sixStreak = 0;
+              G.lastMovedPiece = -1;
+              G.turnIdx = (G.turnIdx + 1) % G.activeSeats.length;
+              G.phase = "roll";
+              const nextP = G.players[currentColorId()];
+              G.msg = `💣 ${p.name} 連續擲出三次 6！「三六返基地」換 ${nextP.name}！`;
+              commitState();
+              return;
+            }
+          } else {
+            G.sixStreak = 0;
+          }
+
+          const movable = getMovablePieces(colorId, val);
+          if (movable.length === 0) {
+            G.turnIdx = (G.turnIdx + 1) % G.activeSeats.length;
+            G.phase = "roll";
+            const nextP = G.players[currentColorId()];
+            G.msg = `${p.name} 擲出 ${val} 點，無可起飛棋子，換 ${nextP.name}（${COLORS[nextP.id].name}）`;
+            commitState();
+            return;
+          }
+
+          G.phase = "move";
+          G.msg = `${p.name} 擲出 ${val} 點，請選擇要移動的飛機！`;
+          commitState();
+        }, 320);
+      }
+
+      /* 簡單聰明 AI 選棋 */
+      function chooseAiPiece(colorId, dice) {
+        const movable = getMovablePieces(colorId, dice);
+        if (movable.length === 0) return -1;
+        const p = G.players[colorId];
+        let best = movable[0];
+        let bestScore = -1e9;
+
+        for (const idx of movable) {
+          const s = p.pieces[idx];
+          let score = 0;
+          if (s === -1) {
+            score = 65; // 起飛優先度高
+          } else {
+            let next = s + dice;
+            if (next === 57) score += 200; // 直接進終點最高優先
+            else if (next > 57) score -= 25;
+            else {
+              score += next;
+              if (next <= 51) {
+                const rIdx = stepToRingIdx(colorId, next);
+                // 撞敵機大加分
+                for (const cid of G.activeSeats) {
+                  if (cid === colorId) continue;
+                  const hits = G.players[cid].pieces.filter((es) => stepToRingIdx(cid, es) === rIdx).length;
+                  if (hits === 1) score += 120;
+                  else if (hits >= 2) score -= 80;
+                }
+                if (RING_COLOR[rIdx] === colorId && next < 51) {
+                  score += next === 19 || next === 15 ? 110 : 45;
+                }
+              } else {
+                score += 35; // 進終點安全跑道
+              }
+            }
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            best = idx;
+          }
+        }
+        return best;
+      }
+
+      /* 畫面渲染 */
+      let winRecorded = false;
+
+      function renderAll() {
+        clearAiTimer();
+        el.hudMode.textContent = G.active
+          ? `${G.activeSeats.length}人 · ${G.takeoff === "56" ? "5/6起飛" : "6起飛"}`
+          : "準備開局";
+        el.hudRoom.hidden = !online.active;
+        if (online.active) el.hudRoom.textContent = `房號：${online.code}`;
+        el.endBtn.hidden = !G.active;
+
+        // 玩家卡片
+        el.playersList.innerHTML = "";
+        const curColor = currentColorId();
+        for (let cid = 0; cid < 4; cid++) {
+          const isActiveSeat = G.activeSeats.includes(cid);
+          const p = G.players[cid];
+          const done = p ? p.pieces.filter((s) => s === 57).length : 0;
+          const div = document.createElement("div");
+          div.className = `p-badge${!isActiveSeat ? " inactive" : ""}${G.active && G.phase !== "lobby" && G.phase !== "over" && curColor === cid ? " active" : ""}`;
+          div.innerHTML = `
+            <div class="p-name"><span class="p-dot" style="background:${COLORS[cid].hex}"></span>${p ? p.name : COLORS[cid].name}${online.active && cid === online.mySeat ? "（你）" : ""}</div>
+            <div class="p-prog">${isActiveSeat ? `抵達終點：${done} / 4 架` : "未參戰"}</div>
+          `;
+          el.playersList.appendChild(div);
+        }
+
+        el.statusLog.textContent = G.msg;
+        renderDice(G.dice, false);
+
+        // 渲染全部棋子（同格自動微偏移顯示疊機）
+        el.tokenLayer.innerHTML = "";
+        const curP = G.players[curColor];
+        const isMyTurn = G.active && curP && (online.active ? curColor === online.mySeat : curP.isHuman);
+        const movableSet = new Set(G.phase === "move" && isMyTurn ? getMovablePieces(curColor, G.dice) : []);
+
+        // 依座標分組計算微偏移
+        const buckets = new Map();
+        for (const cid of G.activeSeats) {
+          const p = G.players[cid];
+          if (!p) continue;
+          p.pieces.forEach((step, idx) => {
+            const [cx, cy] = getPieceCoords(cid, idx, step);
+            const k = `${cx.toFixed(1)},${cy.toFixed(1)}`;
+            if (!buckets.has(k)) buckets.set(k, []);
+            buckets.get(k).push({ cid, idx, step, cx, cy });
+          });
+        }
+
+        for (const group of buckets.values()) {
+          group.forEach((item, gIdx) => {
+            const token = document.createElement("div");
+            const canClick = item.cid === curColor && movableSet.has(item.idx);
+            token.className = `plane-token c${item.cid}${canClick ? " movable" : ""}`;
+            const offset = group.length > 1 ? (gIdx - (group.length - 1) / 2) * 1.15 : 0;
+            const leftPct = ((item.cx + 0.5) / 15) * 100 + offset;
+            const topPct = ((item.cy + 0.5) / 15) * 100 - Math.abs(offset) * 0.4;
+            token.style.left = `${leftPct}%`;
+            token.style.top = `${topPct}%`;
+            token.innerHTML = `${item.step === 57 ? "🏁" : "✈"}<span class="plane-num">${item.idx + 1}</span>`;
+            if (canClick) {
+              token.addEventListener("click", () => applyPieceMove(item.cid, item.idx));
+            }
+            el.tokenLayer.appendChild(token);
+          });
+        }
+
+        el.rollBtn.disabled = !(G.phase === "roll" && isMyTurn);
+
+        // 勝利畫面與戰績紀錄
+        if (G.phase === "over" && G.winner >= 0) {
+          const w = G.players[G.winner];
+          el.winTitle.textContent = `${w.name}（${COLORS[G.winner].name}）獲勝！`;
+          el.winSub.textContent = "4 架飛機全部精準抵達終點！";
+          el.winModal.hidden = false;
+          if (!winRecorded) {
+            winRecorded = true;
+            if (Auth && Auth.recordLudoResult) {
+              Auth.recordLudoResult({
+                won: G.winner === mySeat(),
+                color: COLORS[mySeat()].name,
+                mode: online.active ? "連線" : "單機",
+              }).catch(() => {});
+            }
+          }
+          return;
+        } else {
+          el.winModal.hidden = true;
+        }
+
+        // 排程 AI 行動（單機或連線房主代管 AI 座位）
+        const shouldRunAi =
+          G.active &&
+          (G.phase === "roll" || G.phase === "move") &&
+          curP &&
+          !curP.isHuman &&
+          (!online.active || online.mySeat === G.activeSeats[0]);
+
+        if (shouldRunAi) {
+          const key = `${G.rev}-${G.phase}-${curColor}`;
+          if (!online.active || online.aiKey !== key) {
+            online.aiKey = key;
+            aiTimer = setTimeout(() => {
+              if (G.phase === "roll") {
+                performRoll(curColor);
+              } else if (G.phase === "move") {
+                const chosen = chooseAiPiece(curColor, G.dice);
+                if (chosen >= 0) applyPieceMove(curColor, chosen);
+              }
+            }, 460);
+          }
+        }
+      }
+
+      /* 狀態同步（單機直接渲染；連線寫入 Firebase） */
+      function commitState() {
+        G.rev = (G.rev || 0) + 1;
+        if (online.active && online.ref) {
+          online.ref.set(G).catch(() => {});
+        } else {
+          renderAll();
+        }
+      }
+
+      function saveSession(code, me) {
+        try { localStorage.setItem(OKEY, JSON.stringify({ room: code, me })); } catch {}
+      }
+      function loadSession() {
+        try { return JSON.parse(localStorage.getItem(OKEY) || "null"); } catch { return null; }
+      }
+      function clearSession() {
+        try { localStorage.removeItem(OKEY); } catch {}
+      }
+      function updateRejoinBtn() {
+        const sv = loadSession();
+        if (sv && sv.room) {
+          el.rejoinRoomBtn.hidden = false;
+          el.rejoinRoomBtn.textContent = `▶️ 重新加入房間 ${sv.room}`;
+        } else {
+          el.rejoinRoomBtn.hidden = true;
+        }
+      }
+
+      function detachOnline() {
+        clearAiTimer();
+        if (online.ref) { online.ref.off(); online.ref = null; }
+        online.active = false;
+        online.code = "";
+        online.mySeat = 0;
+        online.lastRev = -1;
+        online.aiKey = "";
+        el.lobbyModal.hidden = true;
+      }
+
+      function connectRoom(code, seat) {
+        const db = Auth ? Auth.getDb() : null;
+        if (!db) { alert("Firebase 尚未連線，請檢查網路狀態。"); return; }
+        detachOnline();
+        online.active = true;
+        online.code = code;
+        online.mySeat = seat;
+        online.ref = db.ref(`rooms/LUDO_${code}`);
+        saveSession(code, seat);
+        el.setupModal.hidden = true;
+
+        online.ref.on("value", (snap) => {
+          if (!online.active || online.code !== code) return;
+          const data = snap.val();
+          if (!data) {
+            clearSession();
+            detachOnline();
+            G.active = false;
+            G.phase = "idle";
+            updateRejoinBtn();
+            el.setupModal.hidden = false;
+            alert("房間已結束或關閉。");
+            return;
+          }
+          G = data;
+          if (!Array.isArray(G.activeSeats)) G.activeSeats = Object.values(G.activeSeats || [0, 1, 2, 3]);
+          G.players = [0, 1, 2, 3].map((i) => {
+            const p = (data.players && data.players[i]) || { id: i, name: COLORS[i].name, isHuman: false, joined: false, pieces: [-1, -1, -1, -1] };
+            p.pieces = Array.isArray(p.pieces) ? p.pieces : Object.values(p.pieces || [-1, -1, -1, -1]);
+            return p;
+          });
+
+          if (G.phase === "lobby") {
+            el.lobbyModal.hidden = false;
+            el.lobbyCode.textContent = code;
+            el.lobbySeats.innerHTML = G.activeSeats
+              .map((cid) => {
+                const p = G.players[cid];
+                const st = !p.isHuman ? "🤖 AI 補位" : p.joined ? "✅ 已加入" : "⏳ 等待加入";
+                return `<div><span><span class="p-dot" style="background:${COLORS[cid].hex}"></span>${COLORS[cid].name} · ${p.name}</span><span>${st}</span></div>`;
+              })
+              .join("");
+            if (online.mySeat === G.activeSeats[0] && G.activeSeats.every((cid) => G.players[cid].joined)) {
+              G.phase = "roll";
+              G.msg = `全員到齊！輪到 ${G.players[currentColorId()].name}（${COLORS[currentColorId()].name}）擲骰！`;
+              commitState();
+            }
+            return;
+          }
+          el.lobbyModal.hidden = true;
+          renderAll();
+        });
+      }
+
+      function buildInitialGame(isOnline) {
+        winRecorded = false;
+        const activeSeats = cfg.totalPlayers === 2 ? [0, 2] : [0, 1, 2, 3];
+        const humans = Math.min(cfg.humanCount, activeSeats.length);
+        const players = [0, 1, 2, 3].map((cid) => {
+          const pos = activeSeats.indexOf(cid);
+          const isHuman = pos >= 0 && pos < humans;
+          const isHost = pos === 0;
+          return {
+            id: cid,
+            name: isHost ? myName() : isHuman ? `等待玩家 ${pos + 1}…` : `AI ${COLORS[cid].name}`,
+            isHuman,
+            joined: !isOnline || isHost || !isHuman,
+            pieces: [-1, -1, -1, -1],
+          };
+        });
+        return {
+          active: true,
+          phase: isOnline ? "lobby" : "roll",
+          takeoff: cfg.takeoff,
+          activeSeats,
+          players,
+          turnIdx: 0,
+          dice: 6,
+          sixStreak: 0,
+          lastMovedPiece: -1,
+          winner: -1,
+          msg: `輪到 ${players[activeSeats[0]].name}（${COLORS[activeSeats[0]].name}）擲骰子！`,
+          rev: 1,
+        };
+      }
+
+      function startMatch() {
+        const isOnline = cfg.humanCount > 1;
+        if (!isOnline) {
+          clearSession();
+          detachOnline();
+          G = buildInitialGame(false);
+          el.setupModal.hidden = true;
+          renderAll();
+          return;
+        }
+        const db = Auth ? Auth.getDb() : null;
+        if (!db) { alert("Firebase 未連線，請先檢查網路或使用單機模式。"); return; }
+        let code = "";
+        for (let i = 0; i < 5; i++) code += ALPHA[Math.floor(Math.random() * ALPHA.length)];
+        G = buildInitialGame(true);
+        db.ref(`rooms/LUDO_${code}`)
+          .set(G)
+          .then(() => connectRoom(code, G.activeSeats[0]))
+          .catch((e) => alert(`開房失敗：${e.message || e}`));
+      }
+
+      async function joinRoom(raw) {
+        const code = String(raw || "").trim().toUpperCase();
+        if (code.length !== 5) { alert("請輸入正確的 5 位數房間號碼！"); return; }
+        const sv = loadSession();
+        if (sv && sv.room === code) { connectRoom(code, sv.me); return; }
+        const db = Auth ? Auth.getDb() : null;
+        if (!db) { alert("Firebase 無法連線。"); return; }
+
+        let seat = -1;
+        let err = "";
+        try {
+          const res = await db.ref(`rooms/LUDO_${code}`).transaction((cur) => {
+            if (!cur) { err = "找不到此房間，請檢查房號。"; return cur; }
+            const seats = Array.isArray(cur.activeSeats) ? cur.activeSeats : Object.values(cur.activeSeats || [0, 1, 2, 3]);
+            const openCid = seats.find((cid) => cur.players && cur.players[cid] && cur.players[cid].isHuman && !cur.players[cid].joined);
+            if (openCid === undefined) { err = "此房間已滿！"; return; }
+            cur.players[openCid].joined = true;
+            cur.players[openCid].name = myName() === "你" ? `${COLORS[openCid].name}玩家` : myName();
+            cur.rev = Number(cur.rev || 0) + 1;
+            seat = openCid;
+            return cur;
+          });
+          if (res.committed && seat >= 0) connectRoom(code, seat);
+          else alert(err || "加入房間失敗。");
+        } catch (e) {
+          alert(`加入房間失敗：${e.message || e}`);
+        }
+      }
+
+      /* 事件綁定 */
+      document.querySelectorAll("#total-chips .chip").forEach((b) => {
+        b.onclick = () => {
+          cfg.totalPlayers = Number(b.dataset.total);
+          document.querySelectorAll("#total-chips .chip").forEach((c) => c.classList.toggle("active", c === b));
+          document.querySelectorAll("#human-chips .chip").forEach((c) => {
+            const h = Number(c.dataset.humans);
+            c.disabled = h > cfg.totalPlayers;
+          });
+          if (cfg.humanCount > cfg.totalPlayers) {
+            cfg.humanCount = 1;
+            document.querySelectorAll("#human-chips .chip").forEach((c) => c.classList.toggle("active", Number(c.dataset.humans) === 1));
+          }
+        };
+      });
+      document.querySelectorAll("#human-chips .chip").forEach((b) => {
+        b.onclick = () => {
+          cfg.humanCount = Number(b.dataset.humans);
+          document.querySelectorAll("#human-chips .chip").forEach((c) => c.classList.toggle("active", c === b));
+        };
+      });
+      document.querySelectorAll("#takeoff-chips .chip").forEach((b) => {
+        b.onclick = () => {
+          cfg.takeoff = b.dataset.takeoff;
+          document.querySelectorAll("#takeoff-chips .chip").forEach((c) => c.classList.toggle("active", c === b));
+        };
+      });
+
+      el.startBtn.onclick = startMatch;
+      el.joinRoomBtn.onclick = () => joinRoom(el.joinCodeInput.value);
+      el.rejoinRoomBtn.onclick = () => { const sv = loadSession(); if (sv && sv.room) connectRoom(sv.room, sv.me); };
+      el.rollBtn.onclick = () => performRoll(currentColorId());
+      diceFaceEl.onclick = () => { if (!el.rollBtn.disabled) performRoll(currentColorId()); };
+
+      el.soundBtn.onclick = () => {
+        muted = !muted;
+        el.soundBtn.textContent = muted ? "音效：關" : "音效：開";
+      };
+      el.leaveLobbyBtn.onclick = () => {
+        if (online.active && online.ref && online.mySeat === G.activeSeats[0]) online.ref.remove().catch(() => {});
+        clearSession();
+        detachOnline();
+        updateRejoinBtn();
+        el.setupModal.hidden = false;
+      };
+      el.endBtn.onclick = () => {
+        if (!confirm("確定要結束這場飛行棋嗎？")) return;
+        if (online.active && online.ref) online.ref.remove().catch(() => {});
+        clearSession();
+        detachOnline();
+        G.active = false;
+        G.phase = "idle";
+        el.winModal.hidden = true;
+        updateRejoinBtn();
+        el.setupModal.hidden = false;
+        renderAll();
+      };
+      el.winMenuBtn.onclick = () => {
+        el.winModal.hidden = true;
+        if (online.active && online.ref) online.ref.remove().catch(() => {});
+        clearSession();
+        detachOnline();
+        G.active = false;
+        updateRejoinBtn();
+        el.setupModal.hidden = false;
+      };
+      el.winRematchBtn.onclick = () => {
+        el.winModal.hidden = true;
+        winRecorded = false;
+        if (online.active) {
+          G.players.forEach((p) => { p.pieces = [-1, -1, -1, -1]; });
+          G.phase = "roll";
+          G.turnIdx = 0;
+          G.sixStreak = 0;
+          G.winner = -1;
+          G.msg = `新一局開始！輪到 ${G.players[currentColorId()].name} 擲骰！`;
+          commitState();
+        } else {
+          startMatch();
+        }
+      };
+
+      drawBoardSvg();
+      renderDice(6, false);
+      updateRejoinBtn();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

@@ -57,6 +57,12 @@
         losses: 0,
         history: [],
       },
+      ludo: {
+        played: 0,
+        wins: 0,
+        losses: 0,
+        history: [],
+      },
     };
   }
 
@@ -64,6 +70,7 @@
     const base = defaultProfile(raw?.username || fallbackName, raw?.password ?? "");
     const dd = raw?.doudizhu || {};
     const gw = raw?.guesswho || {};
+    const ld = raw?.ludo || {};
     return {
       username: raw?.username || base.username,
       password: String(raw?.password ?? ""),
@@ -86,6 +93,16 @@
           ? gw.history
           : gw.history
           ? Object.values(gw.history)
+          : [],
+      },
+      ludo: {
+        played: Number(ld.played || 0),
+        wins: Number(ld.wins || 0),
+        losses: Number(ld.losses || 0),
+        history: Array.isArray(ld.history)
+          ? ld.history
+          : ld.history
+          ? Object.values(ld.history)
           : [],
       },
     };
@@ -220,6 +237,25 @@
     return prof;
   }
 
+  async function recordLudoResult({ won, color = "紅隊", mode = "單機" }) {
+    const name = getCurrentUsername();
+    if (!name) return null;
+    const prof = (await fetchProfile(name)) || defaultProfile(name, "");
+    const ld = prof.ludo;
+    ld.played += 1;
+    if (won) ld.wins += 1;
+    else ld.losses += 1;
+    ld.history.unshift({
+      won: Boolean(won),
+      color,
+      mode,
+      at: Date.now(),
+    });
+    if (ld.history.length > 30) ld.history = ld.history.slice(0, 30);
+    await saveProfile(prof);
+    return prof;
+  }
+
   global.MilesAuth = {
     FIREBASE_CONFIG,
     getDb,
@@ -230,6 +266,7 @@
     logout,
     recordDoudizhuResult,
     recordGuessWhoResult,
+    recordLudoResult,
   };
 
   /* 全站防縮放鎖定（防止 iOS/Android 雙擊放大、連點手牌放大與兩指縮放） */

@@ -336,7 +336,7 @@
     <div class="brand">
       <div>
         <h1>🎮 Miles的遊戲世界</h1>
-        <span>歡樂連炸 · 估人物 · 雲端戰績紀錄</span>
+        <span>歡樂連炸 · 估人物 · 飛行棋 · 雲端戰績紀錄</span>
       </div>
     </div>
 
@@ -389,6 +389,27 @@
         <div>
           <a class="btn cyan" href="./guess-who.html" style="width: 100%; padding: 0.75rem;">
             進入《估人物》 ▶
+          </a>
+        </div>
+      </div>
+
+      <div class="game-card">
+        <div>
+          <div class="game-emoji">✈️</div>
+          <h2>飛行棋（經典港式規則）</h2>
+          <p>
+            正宗經典四色飛行棋！支援 2 人對角或 4 人混戰（1～4 真人即時連線＋自動補 AI），
+            完整重現同色跳格、航線飛躍、撞機返基地、疊機與三六返基地刺激玩法！
+          </p>
+        </div>
+        <div class="tag-row">
+          <span class="tag">1～4 人連線／AI</span>
+          <span class="tag">同色跳格＋飛躍航線</span>
+          <span class="tag">撞機／疊機／三六返基地</span>
+        </div>
+        <div>
+          <a class="btn primary" href="./ludo.html" style="width: 100%; padding: 0.75rem; background: linear-gradient(135deg, #22c55e, #059669); color: #052e16;">
+            進入《飛行棋》 ▶
           </a>
         </div>
       </div>
@@ -476,6 +497,41 @@
               </thead>
               <tbody id="gw-history-body">
                 <tr><td colspan="4" class="empty-msg">暫無對局紀錄</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 飛行棋戰績 -->
+        <div class="panel">
+          <h3>✈️ 《飛行棋》戰績統計</h3>
+          <div class="kpi-row">
+            <div class="kpi">
+              <span class="k-lbl">已玩場數</span>
+              <span class="k-val" id="ld-played">0 場</span>
+            </div>
+            <div class="kpi">
+              <span class="k-lbl">勝率</span>
+              <span class="k-val" id="ld-winrate">0%</span>
+            </div>
+            <div class="kpi">
+              <span class="k-lbl">勝負紀錄</span>
+              <span class="k-val" id="ld-wl">0勝 0負</span>
+            </div>
+          </div>
+          <div class="hist-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>場次</th>
+                  <th>結果</th>
+                  <th>顏色</th>
+                  <th>模式</th>
+                  <th>時間</th>
+                </tr>
+              </thead>
+              <tbody id="ld-history-body">
+                <tr><td colspan="5" class="empty-msg">暫無對局紀錄</td></tr>
               </tbody>
             </table>
           </div>
@@ -575,6 +631,10 @@
           document.getElementById("gw-winrate").textContent = "0%";
           document.getElementById("gw-wl").textContent = "0勝 0負";
           document.getElementById("gw-history-body").innerHTML = '<tr><td colspan="4" class="empty-msg">登入後顯示勝負紀錄</td></tr>';
+          document.getElementById("ld-played").textContent = "0 場";
+          document.getElementById("ld-winrate").textContent = "0%";
+          document.getElementById("ld-wl").textContent = "0勝 0負";
+          document.getElementById("ld-history-body").innerHTML = '<tr><td colspan="5" class="empty-msg">登入後顯示勝負紀錄</td></tr>';
           return;
         }
 
@@ -626,6 +686,28 @@
             <tr>
               <td>#${i + 1}</td>
               <td class="${h.won ? "pos" : "neg"}"><strong>${h.won ? "勝" : "負"}</strong></td>
+              <td>${h.mode || "單機"}</td>
+              <td>${fmtTime(h.at)}</td>
+            </tr>
+          `).join("");
+        }
+
+        // 飛行棋統計
+        const ld = prof.ludo || { played: 0, wins: 0, losses: 0, history: [] };
+        const ldRate = ld.played > 0 ? ((ld.wins / ld.played) * 100).toFixed(1) : "0";
+        document.getElementById("ld-played").textContent = `${ld.played} 場`;
+        document.getElementById("ld-winrate").textContent = `${ldRate}%`;
+        document.getElementById("ld-wl").textContent = `${ld.wins}勝 ${ld.losses}負`;
+
+        const ldBody = document.getElementById("ld-history-body");
+        if (!ld.history.length) {
+          ldBody.innerHTML = '<tr><td colspan="5" class="empty-msg">暫無《飛行棋》對局紀錄</td></tr>';
+        } else {
+          ldBody.innerHTML = ld.history.slice(0, 30).map((h, i) => `
+            <tr>
+              <td>#${i + 1}</td>
+              <td class="${h.won ? "pos" : "neg"}"><strong>${h.won ? "勝" : "負"}</strong></td>
+              <td>${h.color || "—"}</td>
               <td>${h.mode || "單機"}</td>
               <td>${fmtTime(h.at)}</td>
             </tr>
