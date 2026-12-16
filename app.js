@@ -2272,22 +2272,32 @@
     { once: true, passive: true }
   );
 
-  // 精準同步手機直向旋轉時的 #appShell 尺寸（修正 iOS 加入主畫面 PWA 直向開啟時的綠邊錯位）
+  // 精準同步手機直向旋轉時的 #appShell 尺寸（徹底消除 iOS 桌面 PWA 首次啟動時的底部綠邊）
   function syncRotatedShellSize() {
     const shell = document.getElementById("appShell");
     if (!shell) return;
     const isCoarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
-    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    if (isCoarse && vh > vw && vw <= 920) {
-      shell.style.width = `${Math.ceil(vh)}px`;
-      shell.style.height = `${Math.ceil(vw)}px`;
+    const isStandalone =
+      window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      (window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches);
+    const rawW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const rawH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (isCoarse && rawH > rawW && rawW <= 920) {
+      // iOS 獨立 PWA 剛開啟時 innerHeight 常少算底部 Home Bar 高度，改取 screen.height 確保 100% 滿版無綠邊
+      const fullH = isStandalone ? Math.max(rawH, window.screen.height || rawH) : rawH;
+      const fullW = isStandalone ? Math.max(rawW, window.screen.width || rawW) : rawW;
+      shell.style.width = `${Math.ceil(fullH)}px`;
+      shell.style.height = `${Math.ceil(fullW)}px`;
     } else {
       shell.style.width = "";
       shell.style.height = "";
     }
   }
   syncRotatedShellSize();
+  requestAnimationFrame(syncRotatedShellSize);
+  setTimeout(syncRotatedShellSize, 150);
+  setTimeout(syncRotatedShellSize, 450);
   window.addEventListener("resize", syncRotatedShellSize);
   window.addEventListener("orientationchange", () => setTimeout(syncRotatedShellSize, 120));
   if (window.visualViewport) {

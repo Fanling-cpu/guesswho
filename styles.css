@@ -25,7 +25,6 @@ html, body {
   margin: 0;
   width: 100%;
   height: 100%;
-  height: 100dvh;
   font-family: var(--font);
   color: var(--text);
   background: var(--felt-dark);
@@ -774,8 +773,8 @@ body {
 
 .fx-scene {
   position: relative;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -811,7 +810,7 @@ body {
   position: absolute;
   bottom: 0;
   width: 90px;
-  height: 100vh;
+  height: 100%;
   background: linear-gradient(180deg, transparent 0%, rgba(251, 191, 36, 0.35) 45%, rgba(239, 68, 68, 0.65) 100%);
   filter: blur(16px);
   animation: trailFade 1.35s ease-out forwards;
@@ -834,7 +833,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 7vw;
+  padding: 0 5%;
 }
 
 .fx-scene-chain2 .cracker-row {
