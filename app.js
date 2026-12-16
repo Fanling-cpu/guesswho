@@ -650,6 +650,19 @@
     }
   }
 
+  function getPlayFxDurationMs(info) {
+    if (!info) return 0;
+    if (info.type === "chain_bomb") {
+      const k = Math.min(info.bombCount || 2, 5);
+      return ({ 2: 1300, 3: 1400, 4: 1450, 5: 1550 })[k] || 1550;
+    }
+    if (info.type === "rocket") return 1400;
+    if (info.type === "bomb") return 1050;
+    if (info.type === "airplane" || info.type === "airplane_single" || info.type === "airplane_pair") return 1150;
+    if (info.type === "double_seq") return 1000;
+    return 0;
+  }
+
   function triggerPlayAudioAndFx(info) {
     const spoken = E.getCantoneseSpeechForPlay(info);
 
@@ -1208,17 +1221,20 @@
 
     if (state.phase === "round_end" || state.phase === "match_end") {
       el.actionButtons.innerHTML = "";
-      el.autoPlayBtn.hidden = true;
+      setAutoPlayButtonHidden();
       hideAllTurnPills();
+      const winFxMs = ev && ev.type === "play" && ev.info ? getPlayFxDurationMs(ev.info) : 0;
       if (online.lastRecordedRound !== state.round) {
         online.lastRecordedRound = state.round;
         recordMyDoudizhuOutcome();
         if (state.springLabel) {
-          showVisualFx("spring", 1400, true);
-          SND.speakCantonese("春天！", true);
+          setTimeout(() => {
+            showVisualFx("spring", 1400, true);
+            SND.speakCantonese("春天！", true);
+          }, winFxMs);
         }
       }
-      showResultModal();
+      showResultModal(winFxMs);
     }
   }
 
@@ -1796,23 +1812,27 @@
       return;
     }
 
+    let winFxMs = 0;
     if (playEvent && playEvent.info) {
       renderHandTray();
       renderPlayedBySeat(playEvent.by, playEvent.cards);
       triggerPlayAudioAndFx(playEvent.info);
+      winFxMs = getPlayFxDurationMs(playEvent.info);
     }
     if (state.springLabel) {
-      showVisualFx("spring", 1400, true);
-      SND.speakCantonese("春天！", true);
+      setTimeout(() => {
+        showVisualFx("spring", 1400, true);
+        SND.speakCantonese("春天！", true);
+      }, winFxMs);
     }
     setAutoPlayButtonHidden();
     renderPlayers();
     renderHud();
     recordMyDoudizhuOutcome();
-    showResultModal();
+    showResultModal(winFxMs);
   }
 
-  function showResultModal() {
+  function showResultModal(extraFxDelayMs = 0) {
     const llIdx = state.landlordIndex;
     const landlordWon = state.lastWinner === llIdx;
     const finalMult = getPublicMultiplier(true);
@@ -1853,7 +1873,7 @@
     if (el.returnResultBtn) el.returnResultBtn.hidden = true;
     setTimeout(() => {
       el.resultModal.hidden = false;
-    }, state.springLabel ? 900 : 350);
+    }, extraFxDelayMs + (state.springLabel ? 1150 : 350));
   }
 
   // --- 倍數明細 ---
@@ -2272,7 +2292,7 @@
     { once: true, passive: true }
   );
 
-  // 精準同步手機直向旋轉時的 #appShell 尺寸（徹底消除 iOS 桌面 PWA 首次啟動時的底部綠邊）
+  // 精準同步手機直向旋轉時的 #appShell 尺寸（以 top:0; left:100%; rotate(90deg) 從頂端完整鋪滿，徹底消除 iOS 桌面 PWA 底部綠線）
   function syncRotatedShellSize() {
     const shell = document.getElementById("appShell");
     if (!shell) return;
@@ -2284,14 +2304,21 @@
     const rawW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
     const rawH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     if (isCoarse && rawH > rawW && rawW <= 920) {
-      // iOS 獨立 PWA 剛開啟時 innerHeight 常少算底部 Home Bar 高度，改取 screen.height 確保 100% 滿版無綠邊
       const fullH = isStandalone ? Math.max(rawH, window.screen.height || rawH) : rawH;
       const fullW = isStandalone ? Math.max(rawW, window.screen.width || rawW) : rawW;
+      document.documentElement.style.height = `${Math.ceil(fullH)}px`;
+      document.body.style.height = `${Math.ceil(fullH)}px`;
       shell.style.width = `${Math.ceil(fullH)}px`;
       shell.style.height = `${Math.ceil(fullW)}px`;
+      shell.style.top = "0px";
+      shell.style.left = `${Math.ceil(fullW)}px`;
     } else {
+      document.documentElement.style.height = "";
+      document.body.style.height = "";
       shell.style.width = "";
       shell.style.height = "";
+      shell.style.top = "";
+      shell.style.left = "";
     }
   }
   syncRotatedShellSize();
