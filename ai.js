@@ -191,7 +191,34 @@
           teammate.hand.length <= 3
         );
 
-        const shouldBomb = remOneShot || remTwoShotWithControl || teammateCanFinish;
+        // 4) 斷節奏／奪回牌權：當對手連出自己接不住的牌型（或高牌）且手牌逐漸減少時，適時用炸彈壓住節奏搶回主導權
+        const opponentCardsLeft = isFarmer
+          ? landlordCardsLeft
+          : Math.min(
+              ...players
+                .filter((_, idx) => idx !== landlordIndex)
+                .map((p) => p.hand.length)
+            );
+        const isCounterBombing = isBombType(target.type);
+        const isHeavyChain = bestBomb.info.type === "chain_bomb" && bestBomb.info.bombCount >= 3;
+
+        // 若對手出的是普通牌而自己沒牌可壓：對手剩牌偏少(<=6)，或對方連出大牌型(>=4張／A以上)且剩<=10張時，用普通炸／雙炮斷他節奏
+        const stallNormalRun =
+          !isCounterBombing &&
+          (opponentCardsLeft <= 5 ||
+            (!isHeavyChain &&
+              opponentCardsLeft <= 10 &&
+              (target.length >= 4 || target.mainRank >= 14)));
+
+        // 若對手已經出炸彈：只有能跑完、幫隊友贏、或對手剩<=4張瀕臨獲勝時才反炸（不無腦為了大過對手亂炸）
+        const emergencyCounterBomb = isCounterBombing && opponentCardsLeft <= 4;
+
+        const shouldBomb =
+          remOneShot ||
+          remTwoShotWithControl ||
+          teammateCanFinish ||
+          stallNormalRun ||
+          emergencyCounterBomb;
         if (!shouldBomb) return null;
         return bestBomb;
       }
