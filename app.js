@@ -73,6 +73,8 @@
     lastRoundDeltas: [0, 0, 0],
     lastWinner: -1,
     eventSeq: 0,
+    stateRev: 0,
+    readyForNext: [false, false, false],
   };
 
   const el = {
@@ -794,18 +796,32 @@
     online.roomCode = "";
     online.mySeat = 0;
     online.lastEventSeq = 0;
+    online.lastStateRev = -1;
+    online.lastFxId = "";
     online.lastRecordedRound = 0;
     online.aiScheduledKey = "";
     el.lobbyModal.hidden = true;
   }
 
+  function sendOnlineFx(fxPayload) {
+    if (!online.active || !online.ref) return;
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    online.ref
+      .child("fx")
+      .set({ ...fxPayload, id })
+      .catch(() => {});
+  }
+
   function serializeStateForFirebase(extraEvent = null) {
     const seq = extraEvent ? (state.eventSeq || 0) + 1 : state.eventSeq || 0;
     state.eventSeq = seq;
+    state.stateRev = (state.stateRev || 0) + 1;
     return {
       settings: { ...settings },
       round: state.round,
       phase: state.phase,
+      stateRev: state.stateRev,
+      readyForNext: state.readyForNext || [false, false, false],
       players: state.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -850,7 +866,7 @@
 
   function pushOnlineState(extraEvent = null) {
     if (!online.active || !online.ref) return;
-    online.ref.set(serializeStateForFirebase(extraEvent)).catch((err) => {
+    online.ref.update(serializeStateForFirebase(extraEvent)).catch((err) => {
       el.phaseBanner.textContent = `連線同步失敗：${err.message || err}`;
     });
   }
@@ -956,6 +972,7 @@
         players[openIdx].name = myName === "你（連炸高手）" ? `玩家 ${openIdx + 1}` : myName;
         assignedSeat = openIdx;
         cur.players = players;
+        cur.stateRev = Number(cur.stateRev || 0) + 1;
         return cur;
       });
 
@@ -994,6 +1011,27 @@
     }
   }
 
+  function updateNextRoundReadyUI() {
+    if (!el.nextRoundBtn) return;
+    const isLastRound = state.phase === "match_end";
+    const baseText = isLastRound ? "重新開賽" : "下一局";
+    if (!online.active) {
+      el.nextRoundBtn.disabled = false;
+      el.nextRoundBtn.textContent = baseText;
+      return;
+    }
+    const humans = state.players.filter((p) => p.isHuman).length;
+    const readyCount = state.players.filter((p, i) => p.isHuman && state.readyForNext && state.readyForNext[i]).length;
+    const myReady = Boolean(state.readyForNext && state.readyForNext[mySeat()]);
+    if (myReady) {
+      el.nextRoundBtn.disabled = true;
+      el.nextRoundBtn.textContent = `✅ 已準備（等待其他玩家 ${readyCount}/${humans}）`;
+    } else {
+      el.nextRoundBtn.disabled = false;
+      el.nextRoundBtn.textContent = readyCount > 0 ? `${baseText}（已準備 ${readyCount}/${humans}）` : baseText;
+    }
+  }
+
   function subscribeOnlineRoom() {
     if (!online.ref) return;
     const code = online.roomCode;
@@ -1008,12 +1046,69 @@
         alert("房間已關閉或不存在。");
         return;
       }
+
+      // 1) 獨立處理吹水對白與道具動畫（絕不觸發 applyRemoteState，不重置倒數、不干擾出牌！）
+      if (data.fx && data.fx.id && data.fx.id !== online.lastFxId) {
+        online.lastFxId = data.fx.id;
+        const fx = data.fx;
+        if (fx.type === "taunt" && TAUNT_LINES[fx.tauntIdx]) {
+          const line = TAUNT_LINES[fx.tauntIdx];
+          showBubbleBySeat(fx.by, line.text);
+          SND.speakCantonese(line.ttsText || line.text, line.opts);
+        } else if (fx.type === "prop") {
+          playPropAnimation(fx.prop, fx.by, fx.target);
+        }
+      }
+
+      // 靜默同步各玩家剩餘墨魚數
+      if (data.players && state.players && state.players.length === 3) {
+        for (let i = 0; i < 3; i++) {
+          if (data.players[i] && data.players[i].squids !== undefined) {
+            state.players[i].squids = Number(data.players[i].squids);
+          }
+        }
+        updatePropPickerUI();
+      }
+
+      // 2) 獨立處理結算畫面「全員點擊下一局／重新開賽」準備狀態
+      if ((data.phase === "round_end" || data.phase === "match_end") && data.readyForNext) {
+        state.readyForNext = [
+          Boolean(data.readyForNext[0]),
+          Boolean(data.readyForNext[1]),
+          Boolean(data.readyForNext[2]),
+        ];
+        updateNextRoundReadyUI();
+        // 只有所有真人玩家皆點擊確認後，房主才自動開啟下一局／新一輪比賽
+        const allHumansReady = (data.players || []).every(
+          (p, i) => !p.isHuman || state.readyForNext[i]
+        );
+        if (allHumansReady && online.mySeat === 0 && online.aiScheduledKey !== `ready-${data.round}-${data.phase}`) {
+          online.aiScheduledKey = `ready-${data.round}-${data.phase}`;
+          state.aiTimeoutId = setTimeout(() => {
+            if (state.phase === "match_end") {
+              state.round = 0;
+              state.matchMaxMult = 3;
+              state.matchTotalBombs = 0;
+              state.players.forEach((p) => { p.coins = 0; p.squids = 1; });
+            }
+            startNextRound();
+          }, 250);
+        }
+      }
+
+      // 3) 若主遊戲狀態版本 stateRev 沒變，直接略過（防止發對白／掉道具／點準備時重繪牌桌或重置倒數）
+      const rev = data.stateRev !== undefined ? Number(data.stateRev) : Number(data.updatedAt || 0);
+      if (rev === online.lastStateRev && data.phase !== "force_ended") {
+        return;
+      }
+      online.lastStateRev = rev;
       applyRemoteState(data);
     });
   }
 
   function applyRemoteState(data) {
     clearTimers();
+    hideAllTurnPills();
     if (data.phase === "force_ended") {
       const ender = data.endedBy || "有玩家";
       const endedByOther = data.endedBySeat !== online.mySeat;
@@ -1071,6 +1166,10 @@
     state.lastRoundDeltas = data.lastRoundDeltas ? Object.values(data.lastRoundDeltas) : [0, 0, 0];
     state.lastWinner = data.lastWinner ?? -1;
     state.eventSeq = data.eventSeq || 0;
+    state.stateRev = Number(data.stateRev || state.stateRev || 0);
+    state.readyForNext = data.readyForNext
+      ? [Boolean(data.readyForNext[0]), Boolean(data.readyForNext[1]), Boolean(data.readyForNext[2])]
+      : [false, false, false];
 
     // 處理最新廣播事件（特效、音效、廣東話語音、吹水對白）
     const ev = data.lastEvent;
@@ -1305,6 +1404,7 @@
     state.hintCursor = 0;
     state.autoPlay = false;
     state.consecutiveTimeouts = 0;
+    state.readyForNext = [false, false, false];
     state.playedCardsGlobal = [];
     setAutoPlayButtonHidden();
 
@@ -1822,6 +1922,7 @@
         if (iWon) state.players[i].squids = (state.players[i].squids || 0) + 1;
       }
     }
+    state.readyForNext = [false, false, false];
     state.phase = isLastRound ? "match_end" : "round_end";
 
     if (online.active) {
@@ -1885,7 +1986,7 @@
       : `本局最高連炸：<strong>${state.roundMaxChain} 連炸</strong> · 炸彈倍率：<strong>×${fmtNum(state.bombMult)}</strong>` +
         (state.springLabel ? ` · <strong>${state.springLabel}</strong>` : "");
 
-    el.nextRoundBtn.textContent = isLastRound ? "重新開賽" : "下一局";
+    updateNextRoundReadyUI();
     el.resultSettingsBtn.hidden = !isLastRound;
     if (el.returnResultBtn) el.returnResultBtn.hidden = true;
     setTimeout(() => {
@@ -2182,14 +2283,16 @@
     });
   }
   el.nextRoundBtn.addEventListener("click", () => {
+    if (online.active && online.ref) {
+      const seat = mySeat();
+      state.readyForNext = state.readyForNext || [false, false, false];
+      state.readyForNext[seat] = true;
+      updateNextRoundReadyUI();
+      online.ref.child(`readyForNext/${seat}`).set(true).catch(() => {});
+      return;
+    }
     if (state.phase === "match_end") {
-      if (online.active) {
-        state.round = 0;
-        state.players.forEach((p) => { p.coins = 0; p.squids = 1; });
-        startNextRound();
-      } else {
-        startNewMatch();
-      }
+      startNewMatch();
     } else {
       startNextRound();
     }
@@ -2259,7 +2362,7 @@
       btn.innerHTML = `<span>${idx + 1}. ${item.text}</span><span class="taunt-tone">${item.tag}</span>`;
       btn.addEventListener("click", () => {
         if (online.active) {
-          pushOnlineState({ type: "taunt", by: mySeat(), tauntIdx: idx });
+          sendOnlineFx({ type: "taunt", by: mySeat(), tauntIdx: idx });
         } else {
           showBubbleBySeat(0, item.text);
           SND.speakCantonese(item.ttsText || item.text, item.opts);
@@ -2565,7 +2668,10 @@
       updatePropPickerUI();
     }
     if (online.active) {
-      pushOnlineState({ type: "prop", prop: mode, by: meIdx, target: targetSeat });
+      if (mode === "squid" && online.ref) {
+        online.ref.child(`players/${meIdx}/squids`).set(state.players[meIdx].squids).catch(() => {});
+      }
+      sendOnlineFx({ type: "prop", prop: mode, by: meIdx, target: targetSeat });
     } else {
       playPropAnimation(mode, meIdx, targetSeat);
     }

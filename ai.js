@@ -143,30 +143,57 @@
         return best;
       }
 
-      // 只有炸彈／王炸可出：視情況決定是否炸或連炸
+      // 只有炸彈／連炸／王炸可出：絕不盲目為了大過對手就亂炸！
+      // 必須評估「炸完自己能否順手清光手牌」或「隊友能否順勢贏局」才出手
       if (bombMoves.length > 0) {
         if (teammateHoldingLead) return null;
-        const opponentCardsLeft = isFarmer
-          ? landlordCardsLeft
-          : Math.min(
-              ...players
-                .filter((_, idx) => idx !== landlordIndex)
-                .map((p) => p.hand.length)
-            );
-        const handScore = evaluateHandStrength(hand);
-        const shouldBomb =
-          opponentCardsLeft <= 6 ||
-          hand.length <= 8 ||
-          isBombType(target.type) && handScore >= 11 ||
-          (Math.random() < 0.35 && handScore >= 13);
-        if (!shouldBomb) return null;
 
+        const E = global.DoudizhuEngine;
         bombMoves.sort((a, b) => {
           const scoreA = a.info.type === "chain_bomb" ? 100 + a.info.bombCount * 20 + a.info.mainRank : a.info.type === "rocket" ? 60 : a.info.mainRank;
           const scoreB = b.info.type === "chain_bomb" ? 100 + b.info.bombCount * 20 + b.info.mainRank : b.info.type === "rocket" ? 60 : b.info.mainRank;
           return scoreA - scoreB;
         });
-        return bombMoves[0];
+
+        const bestBomb = bombMoves[0];
+        const usedIds = new Set(bestBomb.cards.map((c) => c.id));
+        const rem = hand.filter((c) => !usedIds.has(c.id));
+
+        // 1) 炸完立即清光，或剩餘牌剛好能「一手出完」（例：一對、三帶一、三帶二、順子、炸彈等）
+        const remOneShot = rem.length === 0 || Boolean(E.analyzeHand(rem, options));
+
+        // 2) 炸完剩餘牌極少（<= 5 張）且最多 2 手就能清光（並帶高牌或另有炸彈控場）
+        let remTwoShotWithControl = false;
+        if (!remOneShot && rem.length <= 5) {
+          const remOpts = E.generatePlayableOptions(rem, null, options);
+          const hasSecondBomb = remOpts.some((o) => isBombType(o.info.type));
+          const hasHighControl = rem.some((c) => c.rank >= 15);
+          if (hasSecondBomb || hasHighControl) {
+            for (const o of remOpts) {
+              const s2 = new Set(o.cards.map((c) => c.id));
+              const rem2 = rem.filter((c) => !s2.has(c.id));
+              if (rem2.length === 0 || Boolean(E.analyzeHand(rem2, options))) {
+                remTwoShotWithControl = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // 3) 若我是農民，檢查隊友是否只剩 <= 3 張即將跑完（炸斷地主幫隊友贏）
+        const teammate = isFarmer
+          ? players.find((_, idx) => idx !== landlordIndex && idx !== currentPlayer)
+          : null;
+        const teammateCanFinish = Boolean(
+          teammate &&
+          teammate.hand &&
+          teammate.hand.length > 0 &&
+          teammate.hand.length <= 3
+        );
+
+        const shouldBomb = remOneShot || remTwoShotWithControl || teammateCanFinish;
+        if (!shouldBomb) return null;
+        return bestBomb;
       }
       return null;
     }

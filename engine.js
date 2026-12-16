@@ -298,18 +298,31 @@
     for (const r of remRanks) {
       const cards = takeRank(r);
       if (cards.length === 4) {
-        // 約 55% 切為「三條 + 1 張帶牌」（完美組三帶一／三帶一對），45% 切為「兩組對子」
-        if (Math.random() < 0.55) {
+        // 微調比例：降低三帶二出現頻率（28% 三條+1單、37% 對子+2單、35% 兩組對子），保留自然單張與變化
+        const splitRoll = Math.random();
+        if (splitRoll < 0.28) {
           triples.push(cards.slice(0, 3));
           kickers.push(cards[3]);
+        } else if (splitRoll < 0.65) {
+          pairs.push(cards.slice(0, 2));
+          kickers.push(cards[2], cards[3]);
         } else {
           pairs.push(cards.slice(0, 2));
           pairs.push(cards.slice(2, 4));
         }
       } else if (cards.length === 3) {
-        triples.push(cards);
+        if (Math.random() < 0.5) {
+          triples.push(cards);
+        } else {
+          pairs.push(cards.slice(0, 2));
+          kickers.push(cards[2]);
+        }
       } else if (cards.length === 2) {
-        pairs.push(cards);
+        if (Math.random() < 0.7) {
+          pairs.push(cards);
+        } else {
+          kickers.push(...cards);
+        }
       } else {
         kickers.push(...cards);
       }
