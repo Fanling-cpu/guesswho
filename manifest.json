@@ -1,7 +1,7 @@
 {
-  "name": "Miles的遊戲世界 · 連炸",
-  "short_name": "連炸",
-  "start_url": "./doudizhu.html",
+  "name": "Miles的遊戲世界",
+  "short_name": "Miles遊戲",
+  "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#072d20",

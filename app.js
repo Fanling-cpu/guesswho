@@ -1150,6 +1150,11 @@
       if (state.lastPlay && state.lastPlayer >= 0) {
         renderPlayedBySeat(state.lastPlayer, state.lastPlay.cards);
       }
+      // 輪到下一位玩家行動前，若其牌桌區仍留著上一輪的舊牌，立即清除
+      if (state.currentTurn !== state.lastPlayer) {
+        const curZone = document.getElementById(`played-${seatToSlot(state.currentTurn)}`);
+        if (curZone) curZone.innerHTML = "";
+      }
       el.phaseBanner.hidden = true;
 
       if (state.currentTurn === mySeat() && !state.autoPlay) {
@@ -1451,6 +1456,10 @@
       state.lastPlay = null;
       state.passCount = 0;
       clearAllPlayedZones();
+    } else {
+      // 輪到目前玩家出牌前，清除其上一輪殘留的出牌顯示
+      const curZone = document.getElementById(`played-${seatToSlot(idx)}`);
+      if (curZone) curZone.innerHTML = "";
     }
 
     if (idx === 0 && !state.autoPlay) {
@@ -1641,6 +1650,8 @@
     clearTimers();
     hideAllTurnPills();
     if (playerIdx === mySeat()) state.selectedIds.clear();
+    const passZone = document.getElementById(`played-${seatToSlot(playerIdx)}`);
+    if (passZone) passZone.innerHTML = "";
     state.passCount++;
     if (state.passCount >= 2) {
       state.lastPlay = null;
@@ -1656,7 +1667,6 @@
     SND.speakCantonese("過", false);
     renderHandTray();
     showBubbleBySeat(playerIdx, "不出");
-    document.getElementById(`played-${seatToSlot(playerIdx)}`).innerHTML = "";
     runLocalPlayTurn();
   }
 

@@ -270,21 +270,39 @@ body {
   align-items: flex-end;
 }
 
-/* 對手出牌區移至頭像內側並往牌桌中央靠攏，避免被前鏡頭或己方名框遮擋 */
-.seat-left .played-zone,
-.seat-left .action-bubble {
-  margin-left: 205px;
-  margin-top: -52px;
-  position: relative;
+/* 對手出牌區與提示氣泡固定鎖定於頭像內側（絕對定位，不會因倒數或搶地主氣泡出現而跳動） */
+.seat-left .played-zone {
+  position: absolute;
+  top: 4px;
+  left: 208px;
+  margin: 0;
   z-index: 6;
 }
 
-.seat-right .played-zone,
-.seat-right .action-bubble {
-  margin-right: 205px;
-  margin-top: -52px;
-  position: relative;
+.seat-left .action-bubble {
+  position: absolute;
+  top: 12px;
+  left: 208px;
+  margin: 0;
+  z-index: 7;
+  white-space: nowrap;
+}
+
+.seat-right .played-zone {
+  position: absolute;
+  top: 4px;
+  right: 208px;
+  margin: 0;
   z-index: 6;
+}
+
+.seat-right .action-bubble {
+  position: absolute;
+  top: 12px;
+  right: 208px;
+  margin: 0;
+  z-index: 7;
+  white-space: nowrap;
 }
 
 .player-card {
@@ -1721,15 +1739,21 @@ body {
     margin-top: 14px;
     min-height: 0;
   }
-  .seat-left .played-zone,
-  .seat-left .action-bubble {
-    margin-left: 152px;
-    margin-top: -42px;
+  .seat-left .played-zone {
+    top: 2px;
+    left: 148px;
   }
-  .seat-right .played-zone,
+  .seat-left .action-bubble {
+    top: 8px;
+    left: 148px;
+  }
+  .seat-right .played-zone {
+    top: 2px;
+    right: 148px;
+  }
   .seat-right .action-bubble {
-    margin-right: 152px;
-    margin-top: -42px;
+    top: 8px;
+    right: 148px;
   }
   .phase-banner {
     font-size: 0.68rem;
