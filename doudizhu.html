@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Yuji+Boku&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=29" />
+  <link rel="stylesheet" href="./styles.css?v=30" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-shared.js"></script>
@@ -81,9 +81,6 @@
 
   <!-- 牌桌主畫面 -->
   <main class="arena" id="arena">
-    <!-- 全螢幕牌型特效層（0.75秒～1.5秒） -->
-    <div class="fx-overlay" id="fx-overlay" hidden></div>
-
     <!-- 底牌區（上方中央，無底牌驚喜翻倍） -->
     <section class="top-stage">
       <div class="bottom-cards-box">
@@ -376,6 +373,9 @@
   <!-- 查看牌桌時底部浮動返回結算按鈕 -->
   <button class="primary-cta peek-return-btn" id="return-result-btn" hidden>📊 返回結算 / 下一局</button>
 
+  <!-- 全螢幕牌型特效層（置於 #appShell 頂層，不受 .arena 高度與 shake 變形限制） -->
+  <div class="fx-overlay" id="fx-overlay" hidden></div>
+
   <!-- 道具動畫層（雞蛋飛擲碎裂／墨魚全螢幕爆墨，最高層級且不阻擋點擊） -->
   <div class="prop-fx-layer" id="prop-fx-layer"></div>
   </div><!-- /#appShell -->
@@ -383,6 +383,6 @@
   <script src="./engine.js?v=19"></script>
   <script src="./ai.js?v=23"></script>
   <script src="./sound.js?v=26"></script>
-  <script src="./app.js?v=29"></script>
+  <script src="./app.js?v=30"></script>
 </body>
 </html>
