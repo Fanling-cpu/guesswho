@@ -487,15 +487,15 @@
             </defs>
             <image href="./assets/fx_chain4.jpg?v=26" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice"/>
             <rect x="0" y="0" width="1600" height="900" fill="url(#fx-vig4)"/>
-            <path class="fx-brush-swoosh" d="M550,652 Q770,680 1035,755" stroke="url(#fx-sw4)" stroke-width="58" stroke-linecap="round" fill="none"/>
-            <path class="fx-brush-swoosh" d="M590,684 Q795,708 1015,782" stroke="#a5f3fc" stroke-opacity="0.3" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M550,610 Q770,638 1035,713" stroke="url(#fx-sw4)" stroke-width="58" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M590,642 Q795,666 1015,740" stroke="#a5f3fc" stroke-opacity="0.3" stroke-width="3.5" stroke-linecap="round" fill="none"/>
             <g filter="url(#fx-sh4)">
-              ${renderCalliChar("四", "fx-ch-1", 652, 668, 138, -3, "#1e3a8a", 20, "fx-g4", "#e0f2fe")}
-              ${renderCalliChar("海", "fx-ch-2", 796, 654, 152, 2,  "#1e3a8a", 21, "fx-g4", "#e0f2fe")}
-              ${renderCalliChar("昇", "fx-ch-3", 836, 794, 150, -2, "#1e3a8a", 21, "fx-g4", "#e0f2fe")}
-              ${renderCalliChar("平", "fx-ch-4", 982, 782, 140, 2.5,"#1e3a8a", 20, "fx-g4", "#e0f2fe")}
+              ${renderCalliChar("四", "fx-ch-1", 652, 626, 138, -3, "#1e3a8a", 20, "fx-g4", "#e0f2fe")}
+              ${renderCalliChar("海", "fx-ch-2", 796, 612, 152, 2,  "#1e3a8a", 21, "fx-g4", "#e0f2fe")}
+              ${renderCalliChar("昇", "fx-ch-3", 836, 752, 150, -2, "#1e3a8a", 21, "fx-g4", "#e0f2fe")}
+              ${renderCalliChar("平", "fx-ch-4", 982, 740, 140, 2.5,"#1e3a8a", 20, "fx-g4", "#e0f2fe")}
             </g>
-            <g transform="translate(1070, 698) rotate(2.5)">
+            <g transform="translate(1070, 656) rotate(2.5)">
               <g class="fx-seal-g">
                 <rect x="0" y="0" width="44" height="94" rx="7" fill="#172554" fill-opacity="0.93" stroke="#7dd3fc" stroke-width="2.4"/>
                 <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#7dd3fc" stroke-width="1" stroke-opacity="0.55"/>
@@ -536,15 +536,15 @@
             </defs>
             <image href="./assets/fx_chain5.jpg?v=26" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice"/>
             <rect x="0" y="0" width="1600" height="900" fill="url(#fx-vig5)"/>
-            <path class="fx-brush-swoosh" d="M982,475 Q975,620 980,765" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
-            <path class="fx-brush-swoosh" d="M1132,548 Q1125,695 1130,835" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M982,431 Q975,576 980,721" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M1132,504 Q1125,651 1130,791" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
             <g filter="url(#fx-sh5)">
-              ${renderCalliChar("五", "fx-ch-1", 982, 582, 138, -2, "#064e3b", 20, "fx-g5", "#ccfbf1")}
-              ${renderCalliChar("嶽", "fx-ch-2", 976, 728, 150, 1.5,"#064e3b", 21, "fx-g5", "#ccfbf1")}
-              ${renderCalliChar("獨", "fx-ch-3", 1132, 658, 148, -1.5,"#064e3b", 21, "fx-g5", "#ccfbf1")}
-              ${renderCalliChar("尊", "fx-ch-4", 1126, 804, 142, 2,  "#064e3b", 20, "fx-g5", "#ccfbf1")}
+              ${renderCalliChar("五", "fx-ch-1", 982, 538, 138, -2, "#064e3b", 20, "fx-g5", "#ccfbf1")}
+              ${renderCalliChar("嶽", "fx-ch-2", 976, 684, 150, 1.5,"#064e3b", 21, "fx-g5", "#ccfbf1")}
+              ${renderCalliChar("獨", "fx-ch-3", 1132, 614, 148, -1.5,"#064e3b", 21, "fx-g5", "#ccfbf1")}
+              ${renderCalliChar("尊", "fx-ch-4", 1126, 760, 142, 2,  "#064e3b", 20, "fx-g5", "#ccfbf1")}
             </g>
-            <g transform="translate(848, 638) rotate(-2)">
+            <g transform="translate(848, 594) rotate(-2)">
               <g class="fx-seal-g">
                 <rect x="0" y="0" width="44" height="94" rx="7" fill="#064e3b" fill-opacity="0.93" stroke="#5eead4" stroke-width="2.4"/>
                 <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#99f6e4" stroke-width="1" stroke-opacity="0.55"/>

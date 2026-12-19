@@ -955,6 +955,15 @@ body {
   100% { transform: scale(1.0); opacity: 0; }
 }
 
+/* 手機橫持（例如 iPhone 橫向帶 Safari 工具列，畫面極扁闊 >2:1）時，將四海／五嶽畫卷視窗略為對齊底部，避免下方「昇平／尊」被裁切 */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .fx-scene-chain4 .fx-unified-svg,
+  .fx-scene-chain5 .fx-unified-svg {
+    top: -18%;
+    height: 118%;
+  }
+}
+
 /* 國潮雙層毛筆書法與印章 SVG 動畫（書法 1：Yuji Boku） */
 .fx-calli-svg {
   position: absolute;
