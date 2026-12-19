@@ -827,62 +827,84 @@ body {
   animation: wordPopQuick 1.3s ease forwards;
 }
 
-/* 2. 雙炮齊響（二連炸）：左右各一排 4 個紅金炮仗齊鳴爆破 */
-.fx-scene-chain2 .cracker-wrap {
+/* 2. 雙炮齊響（二連炸・方案 A）：透明疊加牌桌・左右各 4 支描金紅炮仗＋實時爆裂火花粒子＋書法 1 */
+.fx-scene-chain2 {
+  animation: fxChain2Fade 1.45s ease forwards;
+}
+
+.fx-chain2-canvas {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 5%;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
 }
 
-.fx-scene-chain2 .cracker-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
+.fx-chain2-svg {
+  z-index: 6;
 }
 
-.fx-scene-chain2 .cracker-row-left {
-  animation: crackerRowLeftPop 1.25s ease-out forwards;
+.fx-c2-veil {
+  animation: fxC2VeilFlash 1.45s ease forwards;
 }
 
-.fx-scene-chain2 .cracker-row-right {
-  animation: crackerRowRightPop 1.25s ease-out forwards;
+.fx-c2-row-left {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxC2SlamLeft 0.36s cubic-bezier(0.14, 1.25, 0.36, 1) forwards, fxC2CrackerShake 0.14s linear 0.28s 4;
 }
 
-.fx-scene-chain2 .cracker-item {
-  width: 78px;
-  height: 122px;
-  filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.92));
+.fx-c2-row-right {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxC2SlamRight 0.36s cubic-bezier(0.14, 1.25, 0.36, 1) forwards, fxC2CrackerShake 0.14s linear 0.28s 4;
 }
 
-.fx-scene-chain2 .blast-ring {
-  position: absolute;
-  width: 520px;
-  height: 520px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(254, 240, 138, 0.94) 0%, rgba(239, 68, 68, 0.68) 42%, transparent 72%);
-  animation: blastExpand 1.25s ease-out forwards;
+.fx-c2-shock {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxC2ShockExpand 0.68s cubic-bezier(0.16, 0.88, 0.3, 1) 0.1s forwards;
 }
 
-.fx-scene-chain2 .spark-burst {
-  position: absolute;
-  width: 620px;
-  height: 620px;
-  animation: sparkSpin 1.25s ease-out forwards;
+.fx-c2-shock-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxC2ShockExpand 0.78s cubic-bezier(0.16, 0.88, 0.3, 1) 0.22s forwards;
 }
 
-.fx-scene-chain2 .fx-word-chain2 {
-  font-size: 4.1rem;
-  background: linear-gradient(180deg, #fffbeb 0%, #fde047 38%, #f97316 70%, #dc2626 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 1.5px rgba(254, 240, 138, 0.78);
-  filter: drop-shadow(0 0 28px rgba(239, 68, 68, 0.98)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85));
-  animation: wordExplodeIn 1.25s ease forwards;
+@keyframes fxChain2Fade {
+  0%, 84% { opacity: 1; }
+  100%    { opacity: 0; }
+}
+
+@keyframes fxC2VeilFlash {
+  0%   { opacity: 0; }
+  14%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes fxC2SlamLeft {
+  0%   { opacity: 0; transform: translate(-180px, 90px) scale(0.55) rotate(-22deg); }
+  75%  { opacity: 1; transform: translate(12px, -6px) scale(1.06) rotate(2deg); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes fxC2SlamRight {
+  0%   { opacity: 0; transform: translate(180px, 90px) scale(0.55) rotate(22deg); }
+  75%  { opacity: 1; transform: translate(-12px, -6px) scale(1.06) rotate(-2deg); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes fxC2CrackerShake {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50%      { transform: translate(0, -5px) scale(1.04); }
+}
+
+@keyframes fxC2ShockExpand {
+  0%   { opacity: 0.95; transform: scale(0.25); }
+  100% { opacity: 0; transform: scale(2.1); }
 }
 
 /* 全螢幕高質感美術動態底圖（類全螢幕 GIF 運鏡效果） */
@@ -904,15 +926,76 @@ body {
 }
 
 .fx-scene-chain3 .fx-art-vignette {
-  background: radial-gradient(circle at 50% 50%, rgba(254, 240, 138, 0.14) 0%, rgba(180, 83, 9, 0.32) 72%, rgba(69, 26, 3, 0.55) 100%);
+  background: radial-gradient(circle at 50% 45%, rgba(254, 243, 199, 0.04) 0%, rgba(120, 53, 15, 0.28) 92%);
 }
 
 .fx-scene-chain4 .fx-art-vignette {
-  background: radial-gradient(circle at 50% 50%, rgba(165, 243, 252, 0.12) 0%, rgba(2, 132, 199, 0.28) 72%, rgba(7, 29, 68, 0.58) 100%);
+  background: radial-gradient(circle at 50% 50%, rgba(165, 243, 252, 0.04) 0%, rgba(15, 23, 62, 0.3) 92%);
 }
 
 .fx-scene-chain5 .fx-art-vignette {
-  background: radial-gradient(circle at 50% 45%, rgba(241, 245, 249, 0.14) 0%, rgba(6, 78, 59, 0.32) 72%, rgba(2, 24, 17, 0.62) 100%);
+  background: radial-gradient(circle at 50% 45%, rgba(167, 243, 208, 0.04) 0%, rgba(6, 78, 59, 0.26) 92%);
+}
+
+/* 國潮雙層毛筆書法與印章 SVG 動畫（書法 1：Yuji Boku） */
+.fx-calli-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.fx-calli-text {
+  font-family: "Yuji Boku", "Kaiti TC", "STKaiti", "Noto Serif TC", serif;
+  font-weight: 400;
+}
+
+.fx-seal-text {
+  font-family: "Noto Serif TC", "Songti TC", serif;
+  font-weight: 900;
+}
+
+.fx-calli-char {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxBrushCharIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-ch-1 { animation-delay: 0.04s; }
+.fx-ch-2 { animation-delay: 0.11s; }
+.fx-ch-3 { animation-delay: 0.18s; }
+.fx-ch-4 { animation-delay: 0.25s; }
+
+.fx-seal-g {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxSealStampIn 0.3s cubic-bezier(0.2, 1.3, 0.4, 1) 0.36s forwards;
+}
+
+.fx-brush-swoosh {
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  animation: fxSwooshDraw 0.5s ease-out 0.03s forwards;
+}
+
+@keyframes fxBrushCharIn {
+  0%   { opacity: 0; transform: scale(1.6) translateY(-16px); filter: blur(4px) brightness(1.38); }
+  65%  { opacity: 1; transform: scale(0.96) translateY(2px); filter: blur(0) brightness(1.06); }
+  100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0) brightness(1); }
+}
+
+@keyframes fxSealStampIn {
+  0%   { opacity: 0; transform: scale(2.0) rotate(-14deg); }
+  70%  { opacity: 1; transform: scale(0.94) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes fxSwooshDraw {
+  to { stroke-dashoffset: 0; }
 }
 
 .fx-scene-chain3 .sun-rays,

@@ -288,63 +288,253 @@
           <div class="fx-word fx-word-rocket">火箭！</div>
         </div>`;
     }
+    function renderCalliChar(ch, cls, x, y, size, rot, strokeColor, strokeW, gradId, rimColor) {
+      const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : "";
+      return `
+        <g class="fx-calli-char ${cls}"${tr}>
+          <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${strokeColor}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round">${ch}</text>
+          <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="none" stroke="${rimColor}" stroke-width="3.2" stroke-linejoin="round" opacity="0.88">${ch}</text>
+          <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="url(#${gradId})">${ch}</text>
+        </g>`;
+    }
+
+    function renderFirecrackerGlyph(x, y, angle, scale = 1) {
+      return `
+        <g transform="translate(${x}, ${y}) rotate(${angle}) scale(${scale})">
+          <path d="M-4,56 Q-9,74 -6,86 M0,56 L0,90 M4,56 Q9,74 6,86" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.9"/>
+          <circle cx="0" cy="54" r="5" fill="#fde047" stroke="#991b1b" stroke-width="1.5"/>
+          <rect x="-17" y="-44" width="34" height="92" rx="7" fill="url(#fx-fc-red)" stroke="#450a0a" stroke-width="2.2"/>
+          <rect x="-17" y="-36" width="34" height="10" fill="url(#fx-fc-gold)"/>
+          <rect x="-17" y="30" width="34" height="10" fill="url(#fx-fc-gold)"/>
+          <polygon points="0,-16 11,2 0,20 -11,2" fill="url(#fx-fc-gold)" opacity="0.92"/>
+          <polygon points="0,-10 6,2 0,14 -6,2" fill="#991b1b"/>
+          <circle cx="0" cy="2" r="2.6" fill="#fef08a"/>
+          <ellipse cx="0" cy="-44" rx="16" ry="5" fill="#7f1d1d" stroke="#f59e0b" stroke-width="1.6"/>
+          <path d="M0,-45 C2,-58 10,-62 15,-69" stroke="#d97706" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+          <g transform="translate(16, -70)">
+            <circle r="13" fill="url(#fx-fc-spark)"/>
+            <path d="M-16,0 L16,0 M0,-16 L0,16 M-11,-11 L11,11 M11,-11 L-11,11" stroke="#fffbeb" stroke-width="2.2" stroke-linecap="round"/>
+            <circle r="4.5" fill="#ffffff"/>
+          </g>
+        </g>`;
+    }
+
     if (type === "chain2") {
-      const leftRow = Array.from({ length: 4 }, () => buildFirecrackerSvg("cracker-item")).join("");
-      const rightRow = Array.from({ length: 4 }, () => buildFirecrackerSvg("cracker-item")).join("");
       return `
         <div class="fx-scene fx-scene-chain2">
-          <div class="blast-ring"></div>
-          <svg class="spark-burst" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
-            ${Array.from({ length: 18 }, (_, i) => {
-              const a = (i * 20 * Math.PI) / 180;
-              const x1 = 200 + Math.cos(a) * 60;
-              const y1 = 200 + Math.sin(a) * 60;
-              const x2 = 200 + Math.cos(a) * (i % 2 === 0 ? 190 : 145);
-              const y2 = 200 + Math.sin(a) * (i % 2 === 0 ? 190 : 145);
-              return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${i % 2 === 0 ? "#fde047" : "#ef4444"}" stroke-width="${i % 2 === 0 ? 6 : 4}" stroke-linecap="round"/>`;
-            }).join("")}
+          <canvas class="fx-chain2-canvas"></canvas>
+          <svg class="fx-calli-svg fx-chain2-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fx-fc-red" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#6b0f0f"/>
+                <stop offset="28%" stop-color="#dc2626"/>
+                <stop offset="52%" stop-color="#f87171"/>
+                <stop offset="76%" stop-color="#b91c1c"/>
+                <stop offset="100%" stop-color="#450a0a"/>
+              </linearGradient>
+              <linearGradient id="fx-fc-gold" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#92400e"/>
+                <stop offset="35%" stop-color="#fde047"/>
+                <stop offset="55%" stop-color="#fffbeb"/>
+                <stop offset="80%" stop-color="#d97706"/>
+                <stop offset="100%" stop-color="#78350f"/>
+              </linearGradient>
+              <radialGradient id="fx-fc-spark">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                <stop offset="35%" stop-color="#fde047" stop-opacity="0.95"/>
+                <stop offset="72%" stop-color="#f97316" stop-opacity="0.55"/>
+                <stop offset="100%" stop-color="#dc2626" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="fx-c2-flash" cx="50%" cy="48%" r="54%">
+                <stop offset="0%" stop-color="#fef08a" stop-opacity="0.52"/>
+                <stop offset="28%" stop-color="#ea580c" stop-opacity="0.38"/>
+                <stop offset="62%" stop-color="#7f1d1d" stop-opacity="0.3"/>
+                <stop offset="100%" stop-color="#1a0303" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="fx-c2-swoosh" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#b91c1c" stop-opacity="0"/>
+                <stop offset="18%" stop-color="#dc2626" stop-opacity="0.46"/>
+                <stop offset="50%" stop-color="#f97316" stop-opacity="0.55"/>
+                <stop offset="82%" stop-color="#dc2626" stop-opacity="0.46"/>
+                <stop offset="100%" stop-color="#b91c1c" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="fx-g2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fffde7"/>
+                <stop offset="34%" stop-color="#fde047"/>
+                <stop offset="70%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#ea580c"/>
+              </linearGradient>
+              <filter id="fx-sh2" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#450a0a" flood-opacity="0.88"/>
+                <feDropShadow dx="0" dy="0" stdDeviation="18" flood-color="#f97316" flood-opacity="0.65"/>
+              </filter>
+              <filter id="fx-fc-sh" x="-25%" y="-25%" width="150%" height="150%">
+                <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#1a0303" flood-opacity="0.72"/>
+              </filter>
+              <filter id="fx-c2-blur" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="12"/>
+              </filter>
+            </defs>
+            <rect class="fx-c2-veil" x="0" y="0" width="1600" height="900" fill="url(#fx-c2-flash)"/>
+            <ellipse class="fx-c2-shock" cx="800" cy="465" rx="340" ry="220" fill="none" stroke="#fde047" stroke-width="14" stroke-opacity="0.32" filter="url(#fx-c2-blur)"/>
+            <ellipse class="fx-c2-shock-2" cx="800" cy="465" rx="440" ry="285" fill="none" stroke="#f97316" stroke-width="8" stroke-opacity="0.28" filter="url(#fx-c2-blur)"/>
+            <path class="fx-brush-swoosh" d="M350,555 C520,340 1080,340 1250,545" stroke="#fde047" stroke-width="5" stroke-opacity="0.5" fill="none" stroke-linecap="round"/>
+            <path class="fx-brush-swoosh" d="M390,375 C600,590 1000,590 1210,385" stroke="#fb923c" stroke-width="4" stroke-opacity="0.42" fill="none" stroke-linecap="round"/>
+            <g class="fx-c2-row-left" filter="url(#fx-fc-sh)">
+              <path d="M120,315 Q255,365 385,435" stroke="#fde047" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path d="M120,315 Q255,365 385,435" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" fill="none"/>
+              ${renderFirecrackerGlyph(138, 355, -24, 1.12)}
+              ${renderFirecrackerGlyph(214, 392, -16, 1.18)}
+              ${renderFirecrackerGlyph(294, 424, -8,  1.22)}
+              ${renderFirecrackerGlyph(376, 452, 0,   1.16)}
+            </g>
+            <g class="fx-c2-row-right" filter="url(#fx-fc-sh)">
+              <path d="M1480,315 Q1345,365 1215,435" stroke="#fde047" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path d="M1480,315 Q1345,365 1215,435" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" fill="none"/>
+              ${renderFirecrackerGlyph(1462, 355, 24, 1.12)}
+              ${renderFirecrackerGlyph(1386, 392, 16, 1.18)}
+              ${renderFirecrackerGlyph(1306, 424, 8,  1.22)}
+              ${renderFirecrackerGlyph(1224, 452, 0,  1.16)}
+            </g>
+            <path class="fx-brush-swoosh" d="M415,475 Q800,405 1185,468" stroke="url(#fx-c2-swoosh)" stroke-width="76" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M445,510 Q800,458 1155,500" stroke="#fef08a" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <g filter="url(#fx-sh2)">
+              ${renderCalliChar("雙", "fx-ch-1", 536, 495, 174, -4,  "#991b1b", 22, "fx-g2", "#fef9c3")}
+              ${renderCalliChar("炮", "fx-ch-2", 712, 476, 158, 2.5, "#991b1b", 21, "fx-g2", "#fef9c3")}
+              ${renderCalliChar("齊", "fx-ch-3", 884, 502, 160, -2.5,"#991b1b", 21, "fx-g2", "#fef9c3")}
+              ${renderCalliChar("響", "fx-ch-4", 1064, 480, 178, 3.5,"#991b1b", 22, "fx-g2", "#fef9c3")}
+            </g>
           </svg>
-          <div class="cracker-wrap">
-            <div class="cracker-row cracker-row-left">${leftRow}</div>
-            <div class="cracker-row cracker-row-right">${rightRow}</div>
-          </div>
-          <div class="fx-word fx-word-chain2">雙炮齊響</div>
         </div>`;
     }
+
     if (type === "chain3") {
       return `
         <div class="fx-scene fx-scene-chain3">
-          <img class="fx-art-bg" src="./assets/fx_chain3.jpg" alt="" />
+          <img class="fx-art-bg" src="./assets/fx_chain3.jpg?v=26" alt="" />
           <div class="fx-art-vignette"></div>
-          <div class="sun-rays"></div>
           <div class="fx-shimmer-layer"></div>
-          <div class="fx-word fx-word-chain3" data-text="三羊開泰">三羊開泰</div>
+          <svg class="fx-calli-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fx-g3" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fffbe0"/>
+                <stop offset="35%" stop-color="#fde047"/>
+                <stop offset="72%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#d97706"/>
+              </linearGradient>
+              <linearGradient id="fx-sw3" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#b91c1c" stop-opacity="0"/>
+                <stop offset="22%" stop-color="#b91c1c" stop-opacity="0.28"/>
+                <stop offset="78%" stop-color="#dc2626" stop-opacity="0.2"/>
+                <stop offset="100%" stop-color="#b91c1c" stop-opacity="0"/>
+              </linearGradient>
+              <filter id="fx-sh3" x="-18%" y="-18%" width="136%" height="136%">
+                <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#5c1108" flood-opacity="0.68"/>
+                <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#fde047" flood-opacity="0.45"/>
+              </filter>
+            </defs>
+            <path class="fx-brush-swoosh" d="M325,585 Q585,520 915,578" stroke="url(#fx-sw3)" stroke-width="52" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M355,612 Q615,568 890,602" stroke="#fef08a" stroke-opacity="0.32" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            <g filter="url(#fx-sh3)">
+              ${renderCalliChar("三", "fx-ch-1", 408, 608, 134, -3, "#b91c1c", 20, "fx-g3", "#fef9c3")}
+              ${renderCalliChar("羊", "fx-ch-2", 542, 592, 152, 2,  "#b91c1c", 21, "fx-g3", "#fef9c3")}
+              ${renderCalliChar("開", "fx-ch-3", 686, 616, 142, -2, "#b91c1c", 20, "fx-g3", "#fef9c3")}
+              ${renderCalliChar("泰", "fx-ch-4", 826, 598, 148, 2.5,"#b91c1c", 21, "fx-g3", "#fef9c3")}
+            </g>
+            <g class="fx-seal-g" transform="translate(866, 614) rotate(-3)">
+              <rect x="0" y="0" width="44" height="94" rx="7" fill="#991b1b" fill-opacity="0.93" stroke="#fde68a" stroke-width="2.4"/>
+              <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#fde68a" stroke-width="1" stroke-opacity="0.55"/>
+              <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#fef08a" font-size="22">三</text>
+              <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#fef08a" font-size="22">連</text>
+              <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#fef08a" font-size="22">炸</text>
+            </g>
+          </svg>
         </div>`;
     }
     if (type === "chain4") {
       return `
         <div class="fx-scene fx-scene-chain4">
-          <img class="fx-art-bg" src="./assets/fx_chain4.jpg" alt="" />
+          <img class="fx-art-bg" src="./assets/fx_chain4.jpg?v=26" alt="" />
           <div class="fx-art-vignette"></div>
-          <img class="fx-whale-breach" src="./assets/fx_whale.png" alt="" />
-          <img class="fx-water-splash" src="./assets/fx_splash.jpg" alt="" />
           <div class="fx-shimmer-layer"></div>
-          <div class="fx-word fx-word-chain4" data-text="四海昇平">四海昇平</div>
+          <svg class="fx-calli-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fx-g4" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f0fdff"/>
+                <stop offset="38%" stop-color="#67e8f9"/>
+                <stop offset="76%" stop-color="#22d3ee"/>
+                <stop offset="100%" stop-color="#0284c7"/>
+              </linearGradient>
+              <linearGradient id="fx-sw4" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1e3a8a" stop-opacity="0"/>
+                <stop offset="28%" stop-color="#1e3a8a" stop-opacity="0.34"/>
+                <stop offset="78%" stop-color="#0c4a6e" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0"/>
+              </linearGradient>
+              <filter id="fx-sh4" x="-18%" y="-18%" width="136%" height="136%">
+                <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#071a4a" flood-opacity="0.82"/>
+                <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#38bdf8" flood-opacity="0.48"/>
+              </filter>
+            </defs>
+            <path class="fx-brush-swoosh" d="M550,652 Q770,680 1035,755" stroke="url(#fx-sw4)" stroke-width="58" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M590,684 Q795,708 1015,782" stroke="#a5f3fc" stroke-opacity="0.3" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            <g filter="url(#fx-sh4)">
+              ${renderCalliChar("四", "fx-ch-1", 652, 668, 138, -3, "#1e3a8a", 20, "fx-g4", "#e0f2fe")}
+              ${renderCalliChar("海", "fx-ch-2", 796, 654, 152, 2,  "#1e3a8a", 21, "fx-g4", "#e0f2fe")}
+              ${renderCalliChar("昇", "fx-ch-3", 836, 794, 150, -2, "#1e3a8a", 21, "fx-g4", "#e0f2fe")}
+              ${renderCalliChar("平", "fx-ch-4", 982, 782, 140, 2.5,"#1e3a8a", 20, "fx-g4", "#e0f2fe")}
+            </g>
+            <g class="fx-seal-g" transform="translate(1070, 698) rotate(2.5)">
+              <rect x="0" y="0" width="44" height="94" rx="7" fill="#172554" fill-opacity="0.93" stroke="#7dd3fc" stroke-width="2.4"/>
+              <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#7dd3fc" stroke-width="1" stroke-opacity="0.55"/>
+              <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#bae6fd" font-size="22">四</text>
+              <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#bae6fd" font-size="22">連</text>
+              <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#bae6fd" font-size="22">炸</text>
+            </g>
+          </svg>
         </div>`;
     }
     if (type === "chain5") {
       return `
         <div class="fx-scene fx-scene-chain5">
-          <img class="fx-art-bg" src="./assets/fx_chain5.jpg" alt="" />
+          <img class="fx-art-bg" src="./assets/fx_chain5.jpg?v=26" alt="" />
           <div class="fx-art-vignette"></div>
-          <div class="silver-beams"></div>
-          <img class="fx-cloud fx-cloud-1" src="./assets/fx_cloud.png" alt="" />
-          <img class="fx-cloud fx-cloud-2" src="./assets/fx_cloud.png" alt="" />
-          <img class="fx-cloud fx-cloud-3" src="./assets/fx_cloud.png" alt="" />
-          <img class="fx-cloud fx-cloud-4" src="./assets/fx_cloud.png" alt="" />
-          <img class="fx-eagle-soar" src="./assets/fx_eagle.png" alt="" />
           <div class="fx-shimmer-layer"></div>
-          <div class="fx-word fx-word-chain5" data-text="五嶽獨尊">五嶽獨尊</div>
+          <svg class="fx-calli-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fx-g5" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#d1fae5"/>
+                <stop offset="38%" stop-color="#5eead4"/>
+                <stop offset="76%" stop-color="#14b8a6"/>
+                <stop offset="100%" stop-color="#0f766e"/>
+              </linearGradient>
+              <linearGradient id="fx-sw5" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#064e3b" stop-opacity="0"/>
+                <stop offset="25%" stop-color="#064e3b" stop-opacity="0.24"/>
+                <stop offset="80%" stop-color="#065f46" stop-opacity="0.2"/>
+                <stop offset="100%" stop-color="#064e3b" stop-opacity="0"/>
+              </linearGradient>
+              <filter id="fx-sh5" x="-18%" y="-18%" width="136%" height="136%">
+                <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#022c22" flood-opacity="0.8"/>
+                <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#5eead4" flood-opacity="0.42"/>
+              </filter>
+            </defs>
+            <path class="fx-brush-swoosh" d="M982,475 Q975,620 980,765" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
+            <path class="fx-brush-swoosh" d="M1132,548 Q1125,695 1130,835" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
+            <g filter="url(#fx-sh5)">
+              ${renderCalliChar("五", "fx-ch-1", 982, 582, 138, -2, "#064e3b", 20, "fx-g5", "#ccfbf1")}
+              ${renderCalliChar("嶽", "fx-ch-2", 976, 728, 150, 1.5,"#064e3b", 21, "fx-g5", "#ccfbf1")}
+              ${renderCalliChar("獨", "fx-ch-3", 1132, 658, 148, -1.5,"#064e3b", 21, "fx-g5", "#ccfbf1")}
+              ${renderCalliChar("尊", "fx-ch-4", 1126, 804, 142, 2,  "#064e3b", 20, "fx-g5", "#ccfbf1")}
+            </g>
+            <g class="fx-seal-g" transform="translate(848, 638) rotate(-2)">
+              <rect x="0" y="0" width="44" height="94" rx="7" fill="#064e3b" fill-opacity="0.93" stroke="#5eead4" stroke-width="2.4"/>
+              <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#99f6e4" stroke-width="1" stroke-opacity="0.55"/>
+              <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#ccfbf1" font-size="22">五</text>
+              <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#ccfbf1" font-size="22">連</text>
+              <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#ccfbf1" font-size="22">炸</text>
+            </g>
+          </svg>
         </div>`;
     }
     if (type === "airplane") {
@@ -380,19 +570,119 @@
       </div>`;
   }
 
+  let fxChain2RafId = null;
+
+  function launchChain2Particles(canvas, durationMs = 1400) {
+    if (!canvas) return;
+    if (fxChain2RafId) {
+      cancelAnimationFrame(fxChain2RafId);
+      fxChain2RafId = null;
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = (canvas.width = canvas.clientWidth || window.innerWidth);
+    const h = (canvas.height = canvas.clientHeight || window.innerHeight);
+    const palette = ["#fffbeb", "#fde047", "#f59e0b", "#ef4444", "#fb923c"];
+    const particles = [];
+
+    function addBurst(cx, cy, count, speedMul) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (2.6 + Math.random() * 10.5) * speedMul;
+        const isPaper = Math.random() < 0.28;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - (isPaper ? 2.4 : 1.4),
+          size: isPaper ? 6 + Math.random() * 7 : 2.0 + Math.random() * 4.2,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          alpha: 1,
+          decay: isPaper ? 0.012 + Math.random() * 0.008 : 0.019 + Math.random() * 0.016,
+          gravity: isPaper ? 0.14 : 0.21,
+          isPaper,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.26,
+        });
+      }
+    }
+
+    addBurst(w * 0.22, h * 0.48, 46, 0.95);
+    addBurst(w * 0.78, h * 0.48, 46, 0.95);
+    addBurst(w * 0.5,  h * 0.48, 38, 1.1);
+
+    const start = performance.now();
+    function tick(now) {
+      ctx.clearRect(0, 0, w, h);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= p.isPaper ? 0.97 : 0.96;
+        p.vy = p.vy * 0.98 + p.gravity;
+        p.alpha -= p.decay;
+        p.rot += p.vrot;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.translate(p.x, p.y);
+        if (p.isPaper) {
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size * 0.6, -p.size * 0.32, p.size * 1.2, p.size * 0.64);
+        } else {
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 9;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.size * 0.85;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-p.vx * 2.1, -p.vy * 2.1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (now - start < durationMs && particles.length > 0) {
+        fxChain2RafId = requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0, 0, w, h);
+        fxChain2RafId = null;
+      }
+    }
+    fxChain2RafId = requestAnimationFrame(tick);
+  }
+
   function showVisualFx(type, durationMs = 1200, shake = false) {
     if (fxTimeoutId) {
       clearTimeout(fxTimeoutId);
       fxTimeoutId = null;
     }
+    if (fxChain2RafId) {
+      cancelAnimationFrame(fxChain2RafId);
+      fxChain2RafId = null;
+    }
     el.fxOverlay.innerHTML = buildFxHtml(type);
     el.fxOverlay.hidden = false;
+    if (type === "chain2") {
+      launchChain2Particles(el.fxOverlay.querySelector(".fx-chain2-canvas"), durationMs);
+    }
     if (shake) {
       el.arena.classList.remove("shake");
       void el.arena.offsetWidth;
       el.arena.classList.add("shake");
     }
     fxTimeoutId = setTimeout(() => {
+      if (fxChain2RafId) {
+        cancelAnimationFrame(fxChain2RafId);
+        fxChain2RafId = null;
+      }
       el.fxOverlay.hidden = true;
       el.fxOverlay.innerHTML = "";
       fxTimeoutId = null;
@@ -707,7 +997,7 @@
     if (info.type === "chain_bomb") {
       const k = Math.min(info.bombCount, 5);
       const slogan = E.getChainSlogan(k);
-      const durationMap = { 2: 1250, 3: 1350, 4: 1550, 5: 1650 };
+      const durationMap = { 2: 1450, 3: 1350, 4: 1550, 5: 1650 };
       const sfxMap = {
         2: () => SND.playChain2(),
         3: () => SND.playChain3(),
@@ -2346,7 +2636,7 @@
     }
     const map = {
       rocket: { ms: 1350, shake: true, say: "火箭！", sfx: () => SND.playRocket() },
-      chain2: { ms: 1250, shake: true, say: "雙炮齊響！", sfx: () => SND.playChain2() },
+      chain2: { ms: 1450, shake: true, say: "雙炮齊響！", sfx: () => SND.playChain2() },
       chain3: { ms: 1350, shake: true, say: "三羊開泰！", sfx: () => SND.playChain3() },
       chain4: { ms: 1550, shake: true, say: "四海昇平！", sfx: () => SND.playChain4() },
       chain5: { ms: 1650, shake: true, say: "五嶽獨尊！", sfx: () => SND.playChain5() },
@@ -2363,13 +2653,9 @@
   global.previewFx = previewFx;
 
   [
-    "./assets/fx_chain3.jpg",
-    "./assets/fx_chain4.jpg",
-    "./assets/fx_chain5.jpg",
-    "./assets/fx_whale.png",
-    "./assets/fx_eagle.png",
-    "./assets/fx_cloud.png",
-    "./assets/fx_splash.jpg",
+    "./assets/fx_chain3.jpg?v=26",
+    "./assets/fx_chain4.jpg?v=26",
+    "./assets/fx_chain5.jpg?v=26",
   ].forEach((src) => {
     const img = new Image();
     img.src = src;
