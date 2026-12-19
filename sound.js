@@ -23,8 +23,8 @@
 
   // iOS Safari / Android Chrome 首次觸控解鎖音效，並預載真實自然鯨鳴與鷹嘯音檔
   const REAL_SFX_URLS = {
-    chain4: "./audio/sfx_chain4_whale.mp3",
-    chain5: "./audio/sfx_chain5_eagle.mp3",
+    chain4: "./audio/sfx_chain4_whale.mp3?v=25",
+    chain5: "./audio/sfx_chain5_eagle.mp3?v=25",
   };
   let realSfxPreloaded = false;
   function preloadRealSfx() {

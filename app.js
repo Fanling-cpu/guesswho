@@ -326,98 +326,23 @@
         <div class="fx-scene fx-scene-chain4">
           <img class="fx-art-bg" src="./assets/fx_chain4.jpg" alt="" />
           <div class="fx-art-vignette"></div>
-          <!-- 鯨魚躍出水面再落回大海動畫 -->
-          <svg class="fx-whale-breach" viewBox="0 0 360 190" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="whaleBody" x1="40" y1="30" x2="320" y2="155" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#0f172a"/>
-                <stop offset="0.45" stop-color="#1e3a5f"/>
-                <stop offset="1" stop-color="#0284c7"/>
-              </linearGradient>
-              <linearGradient id="whaleBelly" x1="80" y1="90" x2="290" y2="155" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#e0f2fe"/>
-                <stop offset="1" stop-color="#7dd3fc"/>
-              </linearGradient>
-            </defs>
-            <!-- 座頭鯨流線身軀 -->
-            <path d="M52,135 C75,55 170,22 260,55 C304,72 332,96 338,118 C320,136 276,144 218,136 C168,128 122,126 84,142 L44,168 C48,150 48,142 52,135 Z" fill="url(#whaleBody)"/>
-            <!-- 淺藍腹部與褶皺 -->
-            <path d="M112,122 C164,116 235,112 322,115 C306,133 268,141 214,135 C168,129 138,126 112,122 Z" fill="url(#whaleBelly)" opacity="0.92"/>
-            <!-- 寬大胸鰭 -->
-            <path d="M198,116 C188,148 164,174 142,180 C156,158 166,138 174,116 Z" fill="#0c4a6e" stroke="#bae6fd" stroke-width="2"/>
-            <!-- 尾鰭 -->
-            <path d="M52,135 C30,118 14,118 6,132 C22,138 34,144 46,150 C28,162 18,176 24,186 C40,176 52,162 60,148 Z" fill="#0f172a"/>
-            <!-- 眼睛與噴水光點 -->
-            <circle cx="294" cy="96" r="4.5" fill="#f8fafc"/>
-            <circle cx="295" cy="96" r="2.2" fill="#020617"/>
-            <path d="M258,48 C252,22 238,10 226,12 M262,48 C268,20 282,10 294,14" stroke="#e0f2fe" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>
-          </svg>
-          <!-- 破水與落水濺起浪花 -->
-          <svg class="fx-water-splash" viewBox="0 0 600 220" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M80,210 C115,125 160,92 195,128 C215,72 268,54 300,112 C332,48 395,68 412,126 C452,92 496,128 525,210 Z" fill="#e0f2fe" fill-opacity="0.72"/>
-            <path d="M135,210 C175,142 225,118 265,152 C295,102 342,108 368,154 C404,124 448,148 475,210 Z" fill="#ffffff" fill-opacity="0.88"/>
-            <circle cx="150" cy="84" r="9" fill="#ffffff" opacity="0.85"/>
-            <circle cx="228" cy="52" r="11" fill="#e0f2fe" opacity="0.9"/>
-            <circle cx="306" cy="36" r="12" fill="#ffffff" opacity="0.9"/>
-            <circle cx="386" cy="54" r="10" fill="#e0f2fe" opacity="0.88"/>
-            <circle cx="458" cy="86" r="8" fill="#ffffff" opacity="0.85"/>
-          </svg>
+          <img class="fx-whale-breach" src="./assets/fx_whale.png" alt="" />
+          <img class="fx-water-splash" src="./assets/fx_splash.jpg" alt="" />
           <div class="fx-shimmer-layer"></div>
           <div class="fx-word fx-word-chain4" data-text="四海昇平">四海昇平</div>
         </div>`;
     }
     if (type === "chain5") {
-      const cloudSvg = `
-        <svg viewBox="0 0 240 96" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="cloudGrad" x1="0" y1="0" x2="240" y2="96" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#ffffff" stop-opacity="0.95"/>
-              <stop offset="0.55" stop-color="#d1fae5" stop-opacity="0.88"/>
-              <stop offset="1" stop-color="#a7f3d0" stop-opacity="0.78"/>
-            </linearGradient>
-          </defs>
-          <path d="M26,72 C14,72 8,62 12,52 C16,42 28,39 38,44 C42,26 60,16 78,22 C92,10 122,8 140,22 C156,14 178,22 184,38 C202,36 220,46 222,60 C224,72 212,78 196,76 C174,80 148,76 128,74 C104,80 76,78 56,74 C44,76 34,74 26,72 Z" fill="url(#cloudGrad)" stroke="#065f46" stroke-opacity="0.45" stroke-width="2.5"/>
-          <!-- 中式祥雲捲紋 -->
-          <path d="M52,58 C52,46 66,42 74,48 C82,54 78,64 68,64 C62,64 60,59 64,56" stroke="#065f46" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
-          <path d="M150,58 C150,46 164,42 174,48 C182,54 178,64 168,64 C162,64 160,59 164,56" stroke="#065f46" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
-          <path d="M96,46 C104,34 124,34 134,46" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
-        </svg>`;
       return `
         <div class="fx-scene fx-scene-chain5">
           <img class="fx-art-bg" src="./assets/fx_chain5.jpg" alt="" />
           <div class="fx-art-vignette"></div>
           <div class="silver-beams"></div>
-          <!-- 飄動中式祥雲層 -->
-          <div class="fx-cloud fx-cloud-1">${cloudSvg}</div>
-          <div class="fx-cloud fx-cloud-2">${cloudSvg}</div>
-          <div class="fx-cloud fx-cloud-3">${cloudSvg}</div>
-          <div class="fx-cloud fx-cloud-4">${cloudSvg}</div>
-          <!-- 雄鷹展翅掠過長空 -->
-          <svg class="fx-eagle-soar" viewBox="0 0 360 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="eagleWing" x1="20" y1="20" x2="340" y2="160" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#1c1917"/>
-                <stop offset="0.5" stop-color="#451a03"/>
-                <stop offset="1" stop-color="#78350f"/>
-              </linearGradient>
-            </defs>
-            <!-- 展翅雙翼（帶微幅振翅動畫） -->
-            <g class="eagle-wings">
-              <!-- 後翼 -->
-              <path d="M168,86 C132,34 78,12 18,22 C44,44 62,64 92,82 L152,96 Z" fill="url(#eagleWing)" stroke="#fde68a" stroke-opacity="0.45" stroke-width="2"/>
-              <!-- 前翼 -->
-              <path d="M188,92 C230,36 286,10 348,18 C320,46 296,70 258,92 L198,104 Z" fill="url(#eagleWing)" stroke="#fde68a" stroke-opacity="0.45" stroke-width="2"/>
-              <!-- 羽翼羽毛紋 -->
-              <path d="M40,28 L96,68 M66,24 L114,68 M326,24 L268,68 M298,22 L248,68" stroke="#fef3c7" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
-            </g>
-            <!-- 鷹身與扇尾 -->
-            <path d="M148,92 C164,74 198,74 214,94 L204,116 C190,124 172,124 158,116 Z" fill="#292524"/>
-            <path d="M158,116 L136,154 L178,144 L206,154 L196,116 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-            <!-- 白首金喙 -->
-            <circle cx="192" cy="74" r="16" fill="#f8fafc"/>
-            <path d="M204,70 L224,78 L205,84 Z" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/>
-            <circle cx="198" cy="72" r="2.8" fill="#0f172a"/>
-          </svg>
+          <img class="fx-cloud fx-cloud-1" src="./assets/fx_cloud.png" alt="" />
+          <img class="fx-cloud fx-cloud-2" src="./assets/fx_cloud.png" alt="" />
+          <img class="fx-cloud fx-cloud-3" src="./assets/fx_cloud.png" alt="" />
+          <img class="fx-cloud fx-cloud-4" src="./assets/fx_cloud.png" alt="" />
+          <img class="fx-eagle-soar" src="./assets/fx_eagle.png" alt="" />
           <div class="fx-shimmer-layer"></div>
           <div class="fx-word fx-word-chain5" data-text="五嶽獨尊">五嶽獨尊</div>
         </div>`;
@@ -2437,7 +2362,15 @@
   }
   global.previewFx = previewFx;
 
-  ["./assets/fx_chain3.jpg", "./assets/fx_chain4.jpg", "./assets/fx_chain5.jpg"].forEach((src) => {
+  [
+    "./assets/fx_chain3.jpg",
+    "./assets/fx_chain4.jpg",
+    "./assets/fx_chain5.jpg",
+    "./assets/fx_whale.png",
+    "./assets/fx_eagle.png",
+    "./assets/fx_cloud.png",
+    "./assets/fx_splash.jpg",
+  ].forEach((src) => {
     const img = new Image();
     img.src = src;
   });
