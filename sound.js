@@ -25,7 +25,7 @@
   const REAL_SFX_URLS = {
     chain4: "./audio/sfx_chain4_whale.mp3?v=25",
     chain5: "./audio/sfx_chain5_eagle.mp3?v=25",
-    rocket: "./audio/sfx_rocket_takeoff.m4a?v=33",
+    rocket: "./audio/sfx_rocket_takeoff.m4a?v=34",
     bomb: "./audio/sfx_bomb_explode.m4a?v=33",
   };
   let realSfxPreloaded = false;
