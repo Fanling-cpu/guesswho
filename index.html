@@ -341,6 +341,7 @@
     </div>
 
     <div class="user-bar">
+      <button class="btn" id="force-refresh-btn" title="強制載入最新版本" onclick="window.location.replace('./index.html?t=' + Date.now())">🔄 更新</button>
       <span class="user-pill" id="user-pill">尚未登入（訪客模式）</span>
       <button class="btn primary" id="open-auth-btn">登入 / 建立帳號</button>
       <button class="btn" id="logout-btn" hidden>登出</button>
@@ -366,7 +367,7 @@
           <span class="tag">無本生利可負分</span>
         </div>
         <div>
-          <a class="btn primary" href="./doudizhu.html" style="width: 100%; padding: 0.75rem;">
+          <a class="btn primary" href="./doudizhu.html" onclick="event.preventDefault(); window.location.href='./doudizhu.html?v=37&t=' + Date.now();" style="width: 100%; padding: 0.75rem;">
             進入《連炸》 ▶
           </a>
         </div>
@@ -387,7 +388,7 @@
           <span class="tag">快速篩選男女生死</span>
         </div>
         <div>
-          <a class="btn cyan" href="./guess-who.html" style="width: 100%; padding: 0.75rem;">
+          <a class="btn cyan" href="./guess-who.html" onclick="event.preventDefault(); window.location.href='./guess-who.html?t=' + Date.now();" style="width: 100%; padding: 0.75rem;">
             進入《估人物》 ▶
           </a>
         </div>
@@ -408,7 +409,7 @@
           <span class="tag">撞機／疊機／三六返基地</span>
         </div>
         <div>
-          <a class="btn primary" href="./ludo.html" style="width: 100%; padding: 0.75rem; background: linear-gradient(135deg, #22c55e, #059669); color: #052e16;">
+          <a class="btn primary" href="./ludo.html" onclick="event.preventDefault(); window.location.href='./ludo.html?t=' + Date.now();" style="width: 100%; padding: 0.75rem; background: linear-gradient(135deg, #22c55e, #059669); color: #052e16;">
             進入《飛行棋》 ▶
           </a>
         </div>

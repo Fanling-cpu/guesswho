@@ -1188,15 +1188,21 @@
         const openEl = document.getElementById(`open-hand-${slot}`);
         openEl.innerHTML = "";
         if (state.phase === "round_end" || state.phase === "match_end") {
-          openEl.hidden = false;
-          const ann = E.annotateHandBombs(p.hand || []);
-          for (const c of p.hand || []) {
-            openEl.appendChild(
-              buildCardElement(c, {
-                isBombGold: ann.bombCardIds.has(c.id),
-                chainTag: ann.chainBadges.get(c.id) || "",
-              })
-            );
+          const rem = p.hand || [];
+          if (rem.length > 0) {
+            clearPlayedSlot(slot);
+            openEl.hidden = false;
+            const ann = E.annotateHandBombs(rem);
+            for (const c of rem) {
+              openEl.appendChild(
+                buildCardElement(c, {
+                  isBombGold: ann.bombCardIds.has(c.id),
+                  chainTag: ann.chainBadges.get(c.id) || "",
+                })
+              );
+            }
+          } else {
+            openEl.hidden = true;
           }
         } else {
           openEl.hidden = true;
