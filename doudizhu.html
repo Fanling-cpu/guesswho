@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&family=Noto+Serif+TC:wght@900&family=Yuji+Boku&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=35" />
+  <link rel="stylesheet" href="./styles.css?v=36" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-shared.js"></script>
@@ -232,7 +232,10 @@
           <h2>🃏 開心鬥一番 · 歡樂連炸開房設定</h2>
           <p class="modal-sub">專屬歡樂連炸模式 · 初始倍數 ×3 · 無本生利可無限負分 · 春天 ×3</p>
         </div>
-        <button class="close-mini" id="close-setup-btn" hidden>✕</button>
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-shrink:0;">
+          <a class="hud-btn" href="./index.html" style="text-decoration:none;white-space:nowrap;">← 返回主頁</a>
+          <button class="close-mini" id="close-setup-btn" hidden>✕</button>
+        </div>
       </div>
 
       <form id="setup-form" class="setup-body">
@@ -350,7 +353,7 @@
         <div class="cfg-block">
           <label class="cfg-title">歡樂連炸規則說明</label>
           <div class="hint-text">
-            • 初始倍數為 <strong>×2</strong>，不設加倍／超級加倍、不設明牌、不設金豆本金，全員由 0 開始累計盈虧（可無限負錢）<br />
+            • 初始倍數為 <strong>×3</strong>，不設加倍／超級加倍、不設明牌、不設金豆本金，全員由 0 開始累計盈虧（可無限負錢）<br />
             • 單局總輸贏 ＝ <strong>底注 × 最終倍數</strong>（地主獨贏／獨輸全額，兩位農民平分輸贏）<br />
             • 普通炸彈／火箭 ×2、雙炮齊響 ×4、三羊開泰 ×8、四海昇平 ×16、五嶽獨尊 ×32；春天（含反春）×3
           </div>
