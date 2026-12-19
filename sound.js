@@ -21,9 +21,31 @@
     })
     .catch(() => {});
 
-  // iOS Safari / Android Chrome 首次觸控解鎖音效
+  // iOS Safari / Android Chrome 首次觸控解鎖音效，並預載真實自然鯨鳴與鷹嘯音檔
+  const REAL_SFX_URLS = {
+    chain4: "./audio/sfx_chain4_whale.mp3",
+    chain5: "./audio/sfx_chain5_eagle.mp3",
+  };
+  let realSfxPreloaded = false;
+  function preloadRealSfx() {
+    if (realSfxPreloaded) return;
+    const ac = ensureCtx();
+    if (!ac) return;
+    realSfxPreloaded = true;
+    Object.values(REAL_SFX_URLS).forEach((url) => {
+      if (decodedBufferCache.has(url)) return;
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((arr) => (arr ? ac.decodeAudioData(arr) : null))
+        .then((buf) => {
+          if (buf) decodedBufferCache.set(url, buf);
+        })
+        .catch(() => {});
+    });
+  }
   const unlockAudio = () => {
     ensureCtx();
+    preloadRealSfx();
   };
   global.addEventListener("touchstart", unlockAudio, { once: true, passive: true });
   global.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
@@ -191,133 +213,26 @@
     });
   }
 
-  // 四連炸「四海昇平」專屬音效：深海鯨魚長鳴 + 澎湃海浪 + 青藍和弦
+  // 四連炸「四海昇平」真實自然音效：座頭鯨長鳴＋澎湃海浪＋躍出落水巨響
   function playChain4() {
-    const ac = ensureCtx();
-    if (!ac) return;
-    const now = ac.currentTime;
-
-    // 1. 深海鯨魚長鳴（滑音共振 + 溫潤顫音）
-    const whaleOsc = ac.createOscillator();
-    const whaleHarm = ac.createOscillator();
-    const lfo = ac.createOscillator();
-    const lfoGain = ac.createGain();
-    const whaleFilter = ac.createBiquadFilter();
-    const whaleGain = ac.createGain();
-
-    whaleOsc.type = "sine";
-    whaleOsc.frequency.setValueAtTime(175, now);
-    whaleOsc.frequency.exponentialRampToValueAtTime(420, now + 0.42);
-    whaleOsc.frequency.exponentialRampToValueAtTime(290, now + 0.85);
-    whaleOsc.frequency.exponentialRampToValueAtTime(145, now + 1.38);
-
-    whaleHarm.type = "triangle";
-    whaleHarm.frequency.setValueAtTime(350, now);
-    whaleHarm.frequency.exponentialRampToValueAtTime(840, now + 0.42);
-    whaleHarm.frequency.exponentialRampToValueAtTime(580, now + 0.85);
-    whaleHarm.frequency.exponentialRampToValueAtTime(290, now + 1.38);
-
-    lfo.frequency.setValueAtTime(5.5, now);
-    lfoGain.gain.setValueAtTime(12, now);
-    lfo.connect(lfoGain);
-    lfoGain.connect(whaleOsc.frequency);
-
-    whaleFilter.type = "lowpass";
-    whaleFilter.frequency.setValueAtTime(950, now);
-
-    whaleGain.gain.setValueAtTime(0.001, now);
-    whaleGain.gain.linearRampToValueAtTime(0.26, now + 0.2);
-    whaleGain.gain.setValueAtTime(0.24, now + 0.9);
-    whaleGain.gain.exponentialRampToValueAtTime(0.001, now + 1.42);
-
-    const harmGain = ac.createGain();
-    harmGain.gain.setValueAtTime(0.08, now);
-
-    whaleOsc.connect(whaleFilter);
-    whaleHarm.connect(harmGain);
-    harmGain.connect(whaleFilter);
-    whaleFilter.connect(whaleGain);
-    whaleGain.connect(ac.destination);
-
-    lfo.start(now);
-    whaleOsc.start(now);
-    whaleHarm.start(now);
-    lfo.stop(now + 1.45);
-    whaleOsc.stop(now + 1.45);
-    whaleHarm.stop(now + 1.45);
-
-    // 2. 海浪湧動
-    const src = ac.createBufferSource();
-    src.buffer = getNoiseBuffer(ac);
-    const waveFilter = ac.createBiquadFilter();
-    waveFilter.type = "bandpass";
-    waveFilter.frequency.setValueAtTime(200, now);
-    waveFilter.frequency.exponentialRampToValueAtTime(1400, now + 0.55);
-    waveFilter.frequency.exponentialRampToValueAtTime(300, now + 1.35);
-    const waveGain = ac.createGain();
-    waveGain.gain.setValueAtTime(0.02, now);
-    waveGain.gain.linearRampToValueAtTime(0.18, now + 0.4);
-    waveGain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
-    src.connect(waveFilter);
-    waveFilter.connect(waveGain);
-    waveGain.connect(ac.destination);
-    src.start(now);
-    src.stop(now + 1.42);
+    if (muted) return;
+    playUrlOverlapping(REAL_SFX_URLS.chain4).then((ok) => {
+      if (!ok) {
+        // 離線退回備援海浪
+        noiseBurst(1.2, "bandpass", 650, 0.9, 0.2, 0);
+      }
+    });
   }
 
-  // 五連炸「五嶽獨尊」專屬音效：雄鷹長嘯 + 震撼天鼓 + 巍峨山岳史詩和弦
+  // 五連炸「五嶽獨尊」真實自然音效：蒼鷹高亢長嘯＋山谷回響＋震撼天鼓
   function playChain5() {
-    const ac = ensureCtx();
-    if (!ac) return;
-    const now = ac.currentTime;
-
-    // 1. 雄鷹高亢長嘯（尖銳滑降嘯聲 + 喉音嘶鳴 + 山谷迴音）
-    [0, 0.24].forEach((echoDelay, idx) => {
-      const t0 = now + echoDelay;
-      const volScale = idx === 0 ? 1.0 : 0.35;
-
-      const osc = ac.createOscillator();
-      const fm = ac.createOscillator();
-      const fmGain = ac.createGain();
-      const bp = ac.createBiquadFilter();
-      const gain = ac.createGain();
-
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(2950, t0);
-      osc.frequency.exponentialRampToValueAtTime(3450, t0 + 0.08);
-      osc.frequency.exponentialRampToValueAtTime(2150, t0 + 0.55);
-      osc.frequency.exponentialRampToValueAtTime(1650, t0 + 0.92);
-
-      // 高頻粗礪顫音營造真實鷹鳴質感
-      fm.frequency.setValueAtTime(42, t0);
-      fmGain.gain.setValueAtTime(95, t0);
-      fm.connect(fmGain);
-      fmGain.connect(osc.frequency);
-
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(2500, t0);
-      bp.Q.setValueAtTime(3.2, t0);
-
-      gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.linearRampToValueAtTime(0.24 * volScale, t0 + 0.06);
-      gain.gain.setValueAtTime(0.2 * volScale, t0 + 0.48);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.98);
-
-      osc.connect(bp);
-      bp.connect(gain);
-      gain.connect(ac.destination);
-
-      fm.start(t0);
-      osc.start(t0);
-      fm.stop(t0 + 1.0);
-      osc.stop(t0 + 1.0);
-    });
-
-    // 2. 震撼天鼓 + 巍峨五嶽史詩和弦
-    tone(72, 0.7, "sine", 0.32, 0);
-    noiseBurst(0.32, "lowpass", 340, 1.0, 0.26, 0);
-    [164.81, 246.94, 329.63, 493.88, 659.25].forEach((f, idx) => {
-      tone(f, 1.15, "triangle", 0.1, 0.15 + idx * 0.055);
+    if (muted) return;
+    // 震撼低音天鼓鋪底
+    tone(72, 0.65, "sine", 0.24, 0);
+    playUrlOverlapping(REAL_SFX_URLS.chain5).then((ok) => {
+      if (!ok) {
+        noiseBurst(0.4, "lowpass", 340, 1.0, 0.22, 0);
+      }
     });
   }
 

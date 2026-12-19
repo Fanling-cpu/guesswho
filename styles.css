@@ -957,13 +957,26 @@ body {
 }
 
 .fx-scene-chain3 .fx-word-chain3 {
-  font-size: 4.5rem;
-  background: linear-gradient(180deg, #ffffff 0%, #fef08a 38%, #f59e0b 85%, #b45309 100%);
+  position: relative;
+  font-size: 4.7rem;
+  font-family: "Songti TC", "Kaiti TC", "PingFang TC", serif;
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 38%, #f59e0b 85%, #d97706 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 36px rgba(250, 204, 21, 1)) drop-shadow(0 8px 18px rgba(120, 53, 15, 0.95));
+  filter: drop-shadow(0 0 28px rgba(250, 204, 21, 0.95)) drop-shadow(0 6px 14px rgba(127, 29, 29, 0.95));
   animation: wordMajestic 1.35s ease forwards;
+}
+
+.fx-scene-chain3 .fx-word-chain3::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #b91c1c;
+  -webkit-text-stroke: 10px #b91c1c;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 12px rgba(127, 29, 29, 0.95);
 }
 
 /* 4. 四海昇平（四連炸）：全螢幕藍青色海浪波濤特效 */
@@ -991,14 +1004,50 @@ body {
   animation: waveRiseUp 1.4s ease-out forwards;
 }
 
+.fx-scene-chain4 .fx-whale-breach {
+  position: absolute;
+  width: min(56%, 440px);
+  height: auto;
+  z-index: 4;
+  left: 50%;
+  bottom: -10%;
+  filter: drop-shadow(0 12px 24px rgba(2, 24, 56, 0.72));
+  animation: whaleBreachArc 1.55s cubic-bezier(0.25, 0.65, 0.35, 1) forwards;
+}
+
+.fx-scene-chain4 .fx-water-splash {
+  position: absolute;
+  width: min(88%, 680px);
+  height: auto;
+  bottom: -4%;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 18px rgba(186, 230, 253, 0.9));
+  animation: splashBurstOut 1.55s ease-out forwards;
+}
+
 .fx-scene-chain4 .fx-word-chain4 {
-  font-size: 4.6rem;
-  background: linear-gradient(180deg, #ffffff 0%, #a5f3fc 42%, #38bdf8 80%, #0284c7 100%);
+  position: relative;
+  font-size: 4.8rem;
+  font-family: "Songti TC", "Kaiti TC", "PingFang TC", serif;
+  background: linear-gradient(180deg, #ffffff 0%, #cffafe 42%, #38bdf8 82%, #0ea5e9 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 38px rgba(34, 211, 238, 1)) drop-shadow(0 8px 20px rgba(7, 29, 68, 0.95));
-  animation: wordMajestic 1.4s ease forwards;
+  filter: drop-shadow(0 0 30px rgba(56, 189, 248, 0.95)) drop-shadow(0 6px 16px rgba(7, 29, 68, 0.98));
+  animation: wordMajestic 1.55s ease forwards;
+}
+
+.fx-scene-chain4 .fx-word-chain4::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #1d4ed8;
+  -webkit-text-stroke: 10px #1d4ed8;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 14px rgba(15, 23, 82, 0.95);
 }
 
 /* 5. 五嶽獨尊（五連炸）：全螢幕翡翠綠與銀白巍峨五嶽霸氣特效 */
@@ -1032,15 +1081,86 @@ body {
   animation: raysRotate 1.5s linear forwards;
 }
 
+.fx-scene-chain5 .fx-cloud {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(2, 44, 34, 0.55));
+}
+
+.fx-scene-chain5 .fx-cloud svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.fx-scene-chain5 .fx-cloud-1 {
+  width: min(36%, 280px);
+  top: 8%;
+  left: -8%;
+  animation: cloudDriftRight 1.65s ease-out forwards;
+}
+
+.fx-scene-chain5 .fx-cloud-2 {
+  width: min(34%, 260px);
+  top: 14%;
+  right: -8%;
+  animation: cloudDriftLeft 1.65s ease-out forwards;
+}
+
+.fx-scene-chain5 .fx-cloud-3 {
+  width: min(44%, 340px);
+  bottom: 4%;
+  left: -10%;
+  opacity: 0.92;
+  animation: cloudDriftRightSlow 1.65s ease-out forwards;
+}
+
+.fx-scene-chain5 .fx-cloud-4 {
+  width: min(42%, 320px);
+  bottom: 8%;
+  right: -10%;
+  opacity: 0.92;
+  animation: cloudDriftLeftSlow 1.65s ease-out forwards;
+}
+
+.fx-scene-chain5 .fx-eagle-soar {
+  position: absolute;
+  width: min(48%, 380px);
+  height: auto;
+  z-index: 4;
+  top: 22%;
+  left: 50%;
+  filter: drop-shadow(0 12px 22px rgba(2, 24, 17, 0.72));
+  animation: eagleFlyAcross 1.65s cubic-bezier(0.22, 0.8, 0.3, 1) forwards;
+}
+
+.fx-scene-chain5 .eagle-wings {
+  transform-origin: 180px 92px;
+  animation: eagleWingBeat 0.34s ease-in-out infinite alternate;
+}
+
 .fx-scene-chain5 .fx-word-chain5 {
-  font-size: 4.8rem;
-  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 32%, #6ee7b7 68%, #10b981 100%);
+  position: relative;
+  font-size: 5rem;
+  font-family: "Songti TC", "Kaiti TC", "PingFang TC", serif;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 34%, #86efac 70%, #10b981 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.55);
-  filter: drop-shadow(0 0 42px rgba(167, 243, 208, 0.98)) drop-shadow(0 10px 24px rgba(2, 24, 17, 0.98));
-  animation: wordSupreme 1.5s ease forwards;
+  filter: drop-shadow(0 0 34px rgba(167, 243, 208, 0.95)) drop-shadow(0 8px 18px rgba(2, 24, 17, 0.98));
+  animation: wordSupreme 1.65s ease forwards;
+}
+
+.fx-scene-chain5 .fx-word-chain5::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #064e3b;
+  -webkit-text-stroke: 11px #064e3b;
+  paint-order: stroke fill;
+  text-shadow: 0 5px 16px rgba(2, 44, 34, 0.98);
 }
 
 /* 其他無方框輕量特效：普通炸彈、飛機、連對、春天 */
@@ -1258,6 +1378,66 @@ body {
   0% { transform: translateX(-60vw); opacity: 0; }
   30% { opacity: 1; }
   100% { transform: translateX(60vw); opacity: 0; }
+}
+
+/* 四海昇平：鯨魚躍出水面弧線與落水濺起浪花 */
+@keyframes whaleBreachArc {
+  0%   { transform: translate(-115%, 45%) rotate(-34deg) scale(0.75); opacity: 0; }
+  18%  { transform: translate(-75%, -35%) rotate(-24deg) scale(0.95); opacity: 1; }
+  45%  { transform: translate(-45%, -88%) rotate(-2deg) scale(1.08); opacity: 1; }
+  74%  { transform: translate(-15%, -10%) rotate(28deg) scale(1.0); opacity: 1; }
+  100% { transform: translate(12%, 75%) rotate(42deg) scale(0.82); opacity: 0; }
+}
+
+@keyframes splashBurstOut {
+  0%   { transform: translateX(-50%) scaleY(0.2) scaleX(0.6); opacity: 0; }
+  16%  { transform: translateX(-55%) scaleY(0.92) scaleX(0.95); opacity: 0.9; }
+  36%  { transform: translateX(-50%) scaleY(0.45) scaleX(0.85); opacity: 0.35; }
+  62%  { transform: translateX(-45%) scaleY(0.55) scaleX(0.9); opacity: 0.5; }
+  76%  { transform: translateX(-42%) scaleY(1.22) scaleX(1.12); opacity: 1; }
+  100% { transform: translateX(-40%) scaleY(0.85) scaleX(1.28); opacity: 0; }
+}
+
+/* 五嶽獨尊：雄鷹飛掠長空與祥雲流動 */
+@keyframes eagleFlyAcross {
+  0%   { transform: translate(-150%, 35%) rotate(-12deg) scale(0.65); opacity: 0; }
+  16%  { opacity: 1; }
+  52%  { transform: translate(-45%, -28%) rotate(-4deg) scale(1.08); opacity: 1; }
+  84%  { opacity: 1; }
+  100% { transform: translate(85%, -75%) rotate(8deg) scale(0.85); opacity: 0; }
+}
+
+@keyframes eagleWingBeat {
+  from { transform: scaleY(0.82) rotate(-3deg); }
+  to   { transform: scaleY(1.14) rotate(4deg); }
+}
+
+@keyframes cloudDriftRight {
+  0%   { transform: translateX(-22%) scale(0.92); opacity: 0; }
+  18%  { opacity: 0.92; }
+  85%  { opacity: 0.88; }
+  100% { transform: translateX(32%) scale(1.04); opacity: 0; }
+}
+
+@keyframes cloudDriftLeft {
+  0%   { transform: translateX(22%) scale(0.92); opacity: 0; }
+  18%  { opacity: 0.92; }
+  85%  { opacity: 0.88; }
+  100% { transform: translateX(-32%) scale(1.04); opacity: 0; }
+}
+
+@keyframes cloudDriftRightSlow {
+  0%   { transform: translateX(-14%); opacity: 0; }
+  20%  { opacity: 0.9; }
+  85%  { opacity: 0.85; }
+  100% { transform: translateX(24%); opacity: 0; }
+}
+
+@keyframes cloudDriftLeftSlow {
+  0%   { transform: translateX(14%); opacity: 0; }
+  20%  { opacity: 0.9; }
+  85%  { opacity: 0.85; }
+  100% { transform: translateX(-24%); opacity: 0; }
 }
 
 .card-corner {
