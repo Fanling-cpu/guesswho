@@ -271,6 +271,13 @@
     tone(220, 0.12, "triangle", 0.12, 0);
   }
 
+  function playFlowerBloom() {
+    [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5].forEach((f, idx) => {
+      tone(f, 0.28, "triangle", 0.09, idx * 0.045);
+      tone(f * 2, 0.16, "sine", 0.04, idx * 0.045 + 0.015);
+    });
+  }
+
   function playSquidSplash() {
     const ac = ensureCtx();
     if (!ac) return;
@@ -441,6 +448,7 @@
     playTick,
     playWin,
     playEggSplat,
+    playFlowerBloom,
     playSquidSplash,
     speakCantonese,
     setMuted,

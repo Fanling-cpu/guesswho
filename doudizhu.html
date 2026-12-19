@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&family=Noto+Serif+TC:wght@900&family=Yuji+Boku&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=33" />
+  <link rel="stylesheet" href="./styles.css?v=35" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-shared.js"></script>
@@ -200,8 +200,13 @@
             <div class="card-back-count">手牌 <strong id="count-0">0</strong> 張</div>
           </div>
         </div>
-        <!-- 點擊自己名框彈出的道具選擇列（雞蛋無限／墨魚限額） -->
+        <!-- 點擊自己名框彈出的道具選擇列（鮮花無限／雞蛋無限／墨魚限額） -->
         <div class="prop-picker" id="prop-picker" hidden>
+          <button type="button" class="prop-item-btn" id="prop-flower-btn">
+            <span class="prop-icon">🌹</span>
+            <span class="prop-label">鮮花</span>
+            <span class="prop-count">無限</span>
+          </button>
           <button type="button" class="prop-item-btn" id="prop-egg-btn">
             <span class="prop-icon">🥚</span>
             <span class="prop-label">雞蛋</span>
@@ -419,7 +424,7 @@
 
   <script src="./engine.js?v=19"></script>
   <script src="./ai.js?v=23"></script>
-  <script src="./sound.js?v=34"></script>
-  <script src="./app.js?v=33"></script>
+  <script src="./sound.js?v=35"></script>
+  <script src="./app.js?v=35"></script>
 </body>
 </html>

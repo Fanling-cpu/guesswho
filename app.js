@@ -95,6 +95,7 @@
     returnResultBtn: document.getElementById("return-result-btn"),
     selfProfile: document.getElementById("self-profile"),
     propPicker: document.getElementById("prop-picker"),
+    propFlowerBtn: document.getElementById("prop-flower-btn"),
     propEggBtn: document.getElementById("prop-egg-btn"),
     propSquidBtn: document.getElementById("prop-squid-btn"),
     propSquidCount: document.getElementById("prop-squid-count"),
@@ -3203,7 +3204,7 @@
   /* =========================================================
      整蠱道具系統：雞蛋（無限）與墨魚（開局 1 隻，每贏 1 局 +1，對局結束清零）
      ========================================================= */
-  let propSelectMode = null; // null | "egg" | "squid"
+  let propSelectMode = null; // null | "flower" | "egg" | "squid"
 
   function getSeatCardElement(seatIdx) {
     const slot = seatToSlot(seatIdx);
@@ -3260,10 +3261,95 @@
       if (!card) continue;
       card.classList.add("prop-targetable");
       const overlay = document.createElement("div");
-      overlay.className = "prop-target-overlay";
-      overlay.textContent = "掉他！";
+      overlay.className = mode === "flower" ? "prop-target-overlay prop-target-flower" : "prop-target-overlay";
+      overlay.textContent = mode === "flower" ? "送他！" : "掉他！";
       card.appendChild(overlay);
     }
+  }
+
+  function buildFlowerBouquetSvg() {
+    return `
+      <svg viewBox="0 0 240 135" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="bq-wrap" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fdf2f8"/>
+            <stop offset="55%" stop-color="#fbcfe8"/>
+            <stop offset="100%" stop-color="#f472b6"/>
+          </linearGradient>
+          <linearGradient id="bq-ribbon" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#f59e0b"/>
+            <stop offset="50%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#d97706"/>
+          </linearGradient>
+        </defs>
+        <!-- 花束後方優雅粉金包裝紙 -->
+        <path d="M52,58 L120,126 L188,58 Q154,32 120,38 Q86,32 52,58 Z" fill="url(#bq-wrap)" stroke="#f472b6" stroke-width="2.2"/>
+        <!-- 翠綠花葉簇 -->
+        <ellipse cx="70" cy="48" rx="22" ry="10" transform="rotate(-32 70 48)" fill="#15803d"/>
+        <ellipse cx="170" cy="48" rx="22" ry="10" transform="rotate(32 170 48)" fill="#15803d"/>
+        <ellipse cx="94" cy="30" rx="18" ry="8.5" transform="rotate(-18 94 30)" fill="#22c55e"/>
+        <ellipse cx="146" cy="30" rx="18" ry="8.5" transform="rotate(18 146 30)" fill="#22c55e"/>
+        <ellipse cx="120" cy="24" rx="15" ry="9" fill="#16a34a"/>
+
+        <!-- 盛開玫瑰與粉白牡丹花束（多層花瓣質感） -->
+        <!-- 左側粉玫瑰 -->
+        <g transform="translate(82, 54)">
+          <circle r="19" fill="#ec4899"/>
+          <circle r="13.5" fill="#f472b6"/>
+          <path d="M-9,-3 C-5,-11 7,-11 10,-2 C12,5 4,11 -4,9 C-10,7 -11,1 -6,-3 C-2,-6 4,-5 5,0" fill="none" stroke="#fce7f3" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <!-- 右側粉玫瑰 -->
+        <g transform="translate(158, 54)">
+          <circle r="19" fill="#ec4899"/>
+          <circle r="13.5" fill="#f472b6"/>
+          <path d="M-9,-3 C-5,-11 7,-11 10,-2 C12,5 4,11 -4,9 C-10,7 -11,1 -6,-3 C-2,-6 4,-5 5,0" fill="none" stroke="#fce7f3" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <!-- 上左香檳金花 -->
+        <g transform="translate(99, 36)">
+          <circle r="16" fill="#f59e0b"/>
+          <circle r="11" fill="#fde047"/>
+          <circle r="4.5" fill="#fffbeb"/>
+        </g>
+        <!-- 上右香檳金花 -->
+        <g transform="translate(141, 36)">
+          <circle r="16" fill="#f59e0b"/>
+          <circle r="11" fill="#fde047"/>
+          <circle r="4.5" fill="#fffbeb"/>
+        </g>
+        <!-- 中央最大主紅玫瑰 -->
+        <g transform="translate(120, 48)">
+          <circle r="23" fill="#be123c"/>
+          <circle r="17" fill="#e11d48"/>
+          <circle r="11" fill="#fb7185"/>
+          <path d="M-11,-4 C-6,-13 9,-13 12,-2 C14,6 5,13 -5,11 C-12,9 -13,1 -7,-4 C-2,-7 5,-6 6,0 C6,4 1,6 -2,4" fill="none" stroke="#ffe4e6" stroke-width="2.4" stroke-linecap="round"/>
+        </g>
+        <!-- 左右兩朵小紅玫瑰點綴 -->
+        <g transform="translate(98, 67)">
+          <circle r="14" fill="#e11d48"/>
+          <circle r="8.5" fill="#fb7185"/>
+          <circle r="3.5" fill="#ffe4e6"/>
+        </g>
+        <g transform="translate(142, 67)">
+          <circle r="14" fill="#e11d48"/>
+          <circle r="8.5" fill="#fb7185"/>
+          <circle r="3.5" fill="#ffe4e6"/>
+        </g>
+
+        <!-- 前層交疊花束包裝紙與金色蝴蝶結 -->
+        <path d="M68,72 L120,127 L172,72 Q144,86 120,82 Q96,86 68,72 Z" fill="url(#bq-wrap)" fill-opacity="0.95" stroke="#ec4899" stroke-width="1.8"/>
+        <path d="M120,97 C104,88 94,95 98,104 C102,111 113,106 120,101 C127,106 138,111 142,104 C146,95 136,88 120,97 Z" fill="url(#bq-ribbon)" stroke="#b45309" stroke-width="1.4"/>
+        <path d="M117,102 L106,126 M123,102 L134,126" stroke="#fde047" stroke-width="3.6" stroke-linecap="round"/>
+        <circle cx="120" cy="99" r="5" fill="#fef08a" stroke="#b45309" stroke-width="1.4"/>
+
+        <!-- 飛舞粉紅花瓣與金色閃耀星光 -->
+        <ellipse cx="44" cy="30" rx="6.5" ry="3.5" transform="rotate(-25 44 30)" fill="#fb7185"/>
+        <ellipse cx="196" cy="34" rx="6.5" ry="3.5" transform="rotate(28 196 34)" fill="#f472b6"/>
+        <ellipse cx="52" cy="86" rx="5.5" ry="3" transform="rotate(20 52 86)" fill="#fda4af"/>
+        <ellipse cx="188" cy="84" rx="5.5" ry="3" transform="rotate(-22 188 84)" fill="#fda4af"/>
+        <path d="M36,56 L40,48 L44,56 L52,60 L44,64 L40,72 L36,64 L28,60 Z" fill="#fef08a"/>
+        <path d="M196,52 L199,46 L202,52 L208,55 L202,58 L199,64 L196,58 L190,55 Z" fill="#fef08a"/>
+        <path d="M118,8 L120,3 L122,8 L127,10 L122,12 L120,17 L118,12 L113,10 Z" fill="#fde047"/>
+      </svg>`;
   }
 
   function buildEggSplatSvg() {
@@ -3374,6 +3460,19 @@
   }
 
   function playPropAnimation(prop, fromSeat, targetSeat) {
+    if (prop === "flower") {
+      launchPropProjectile("🌹", fromSeat, targetSeat, (targetEl) => {
+        if (typeof SND.playFlowerBloom === "function") SND.playFlowerBloom();
+        if (!targetEl) return;
+        const bouquet = document.createElement("div");
+        bouquet.className = "flower-bouquet-cover";
+        bouquet.innerHTML = buildFlowerBouquetSvg();
+        targetEl.appendChild(bouquet);
+        setTimeout(() => bouquet.remove(), 2200);
+      });
+      return;
+    }
+
     if (prop === "egg") {
       launchPropProjectile("🥚", fromSeat, targetSeat, (targetEl) => {
         SND.playEggSplat();
@@ -3432,6 +3531,13 @@
       }
       updatePropPickerUI();
       if (el.propPicker) el.propPicker.hidden = !el.propPicker.hidden;
+    });
+  }
+
+  if (el.propFlowerBtn) {
+    el.propFlowerBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      enterPropTargetMode("flower");
     });
   }
 
