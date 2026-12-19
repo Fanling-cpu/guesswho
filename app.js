@@ -845,8 +845,18 @@
 
   function renderBottomCards(reveal) {
     el.bottomCards.innerHTML = "";
+    const llHand = state.landlordIndex >= 0 ? (state.players[state.landlordIndex]?.hand || []) : [];
+    const llHandIds = new Set(llHand.map((x) => x.id));
     for (const c of state.bottom || []) {
-      el.bottomCards.appendChild(buildCardElement(c, { faceDown: !reveal }));
+      const cardEl = buildCardElement(c, { faceDown: !reveal });
+      if (reveal && state.landlordIndex >= 0 && !llHandIds.has(c.id)) {
+        cardEl.classList.add("bottom-card-used");
+        const mask = document.createElement("div");
+        mask.className = "bottom-used-mask";
+        mask.textContent = "已出";
+        cardEl.appendChild(mask);
+      }
+      el.bottomCards.appendChild(cardEl);
     }
   }
 
@@ -2105,6 +2115,7 @@
     }
 
     renderHandTray();
+    renderBottomCards(state.landlordIndex >= 0);
     renderPlayedBySeat(playerIdx, cards);
     renderCardCounter();
     triggerPlayAudioAndFx(info);
@@ -2279,6 +2290,7 @@
     let winFxMs = 0;
     if (playEvent && playEvent.info) {
       renderHandTray();
+      renderBottomCards(state.landlordIndex >= 0);
       renderPlayedBySeat(playEvent.by, playEvent.cards);
       triggerPlayAudioAndFx(playEvent.info);
       winFxMs = getPlayFxDurationMs(playEvent.info);

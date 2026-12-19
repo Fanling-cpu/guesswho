@@ -67,26 +67,29 @@ body {
   pointer-events: none;
 }
 
-/* 頂部列 */
+/* 頂部浮動控制列（移除整條黑底頂部列，純圖示按鈕浮動於牌桌上方） */
 .hud-bar {
-  position: relative;
-  z-index: 5;
-  flex-shrink: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 14;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.55rem 1.2rem;
-  background: rgba(4, 18, 13, 0.82);
-  border-bottom: 1px solid var(--border-gold);
-  backdrop-filter: blur(8px);
+  padding: 0.5rem max(1.1rem, env(safe-area-inset-right, 0px)) 0.25rem max(1.1rem, env(safe-area-inset-left, 0px));
+  background: transparent;
+  border-bottom: none;
+  pointer-events: none;
 }
 
 .hud-left, .hud-right {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+  pointer-events: auto;
 }
 
 .logo-badge {
@@ -98,28 +101,32 @@ body {
 }
 
 .hud-pill {
-  font-size: 0.78rem;
-  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.28rem 0.72rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(4, 18, 13, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
 }
 
 .mult-banner {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.3rem 1.1rem;
+  padding: 0.28rem 1.05rem;
   border-radius: 999px;
   border: 1px solid var(--gold);
-  background: linear-gradient(135deg, rgba(217, 119, 6, 0.35), rgba(180, 83, 9, 0.65));
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.82), rgba(146, 64, 14, 0.9));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   color: #fff;
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .mult-banner strong {
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   color: #fde68a;
 }
 
@@ -158,9 +165,20 @@ body {
   width: 34px;
   height: 34px;
   padding: 0;
-  border-radius: 10px;
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+  color: #f8fafc;
   text-decoration: none;
-  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+  transition: transform 0.14s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.hud-icon-btn:hover {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--gold);
+  transform: scale(1.1);
 }
 
 .hud-icon-btn[hidden] {
@@ -168,24 +186,33 @@ body {
 }
 
 .hud-icon-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   display: block;
 }
 
 .hud-icon-btn:active {
-  transform: scale(0.92);
+  transform: scale(0.9);
+}
+
+.hud-icon-btn.danger {
+  border: none;
+  color: #fca5a5;
+}
+
+.hud-icon-btn.danger:hover {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.14);
 }
 
 .hud-icon-btn.hud-icon-fx {
   color: #fde047;
-  border-color: rgba(250, 204, 21, 0.48);
 }
 
 .hud-icon-btn.is-muted {
-  color: #fca5a5;
-  border-color: rgba(239, 68, 68, 0.5);
-  background: rgba(127, 29, 29, 0.35);
+  color: #f87171;
+  background: transparent;
+  border: none;
 }
 
 /* 記牌器 */
@@ -244,22 +271,30 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 0.5rem max(1.2rem, env(safe-area-inset-right, 0px)) 0.85rem max(1.2rem, env(safe-area-inset-left, 0px));
+  padding: 0.45rem max(1.1rem, env(safe-area-inset-right, 0px)) 0.85rem max(1.1rem, env(safe-area-inset-left, 0px));
 }
 
 .top-stage {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.34rem;
 }
 
 .bottom-cards-box {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.46);
   border: 1px solid var(--border-gold);
   border-radius: 14px;
-  padding: 0.38rem 0.85rem;
+  padding: 0.34rem 0.8rem;
+  backdrop-filter: blur(4px);
 }
 
 .bottom-label {
@@ -273,6 +308,29 @@ body {
   gap: 0.35rem;
 }
 
+/* 已打出的地主底牌：灰色遮罩與「已出」字樣 */
+.bottom-cards .card.bottom-card-used {
+  filter: grayscale(1);
+  border-color: #6b7280;
+  overflow: hidden;
+}
+
+.bottom-used-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(75, 85, 99, 0.86);
+  color: #d1d5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  z-index: 4;
+  pointer-events: none;
+}
+
 .bottom-bonus {
   font-size: 0.76rem;
   padding: 0.18rem 0.55rem;
@@ -282,14 +340,19 @@ body {
   font-weight: 700;
 }
 
-/* 中央對戰區 */
+/* 中央對戰區（Mac 與手機一致：對手名牌緊貼頂部按鈕正下方） */
 .mid-stage {
   flex: 1;
   display: grid;
   grid-template-columns: 360px 1fr 360px;
-  align-items: center;
+  align-items: start;
   gap: 0.5rem;
+  margin-top: 48px;
   min-height: 0;
+}
+
+.center-felt {
+  margin-top: 86px;
 }
 
 .seat {
@@ -310,7 +373,7 @@ body {
 /* 對手出牌區與提示氣泡固定鎖定於頭像內側（絕對定位，不會因倒數或搶地主氣泡出現而跳動） */
 .seat-left .played-zone {
   position: absolute;
-  top: 4px;
+  top: 66px;
   left: 208px;
   margin: 0;
   z-index: 6;
@@ -327,7 +390,7 @@ body {
 
 .seat-right .played-zone {
   position: absolute;
-  top: 4px;
+  top: 66px;
   right: 208px;
   margin: 0;
   z-index: 6;
@@ -1929,10 +1992,10 @@ body {
   }
   .logo-badge { font-size: 0.8rem; margin-right: 0.1rem; white-space: nowrap; }
   .hud-pill, .hud-btn { font-size: 0.7rem; padding: 0.22rem 0.48rem; white-space: nowrap; }
-  .hud-icon-btn { width: 30px; height: 30px; padding: 0; border-radius: 8px; }
-  .hud-icon-btn svg { width: 16px; height: 16px; }
-  .mult-banner { padding: 0.2rem 0.6rem; font-size: 0.74rem; white-space: nowrap; }
-  .mult-banner strong { font-size: 0.92rem; }
+  .hud-icon-btn { width: 28px; height: 28px; padding: 0; }
+  .hud-icon-btn svg { width: 17px; height: 17px; }
+  .mult-banner { padding: 0.16rem 0.62rem; font-size: 0.72rem; white-space: nowrap; }
+  .mult-banner strong { font-size: 0.9rem; }
 
   .arena {
     padding: 0.25rem 0.45rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
@@ -2049,7 +2112,7 @@ body {
 /* 橫向手機固定尺寸排版（實體橫向 或 直向自動旋轉鎖定橫向 皆套用） */
 @media (max-height: 500px), (pointer: coarse) and (orientation: portrait) and (max-width: 920px) {
   .hud-bar {
-    padding: 0.2rem max(0.5rem, env(safe-area-inset-right, 0px)) 0.2rem max(0.5rem, env(safe-area-inset-left, 0px));
+    padding: 0.24rem max(0.5rem, env(safe-area-inset-right, 0px)) 0.1rem max(0.5rem, env(safe-area-inset-left, 0px));
   }
   .arena {
     padding: 0.15rem max(0.6rem, env(safe-area-inset-right, 0px)) calc(0.25rem + env(safe-area-inset-bottom, 0px)) max(0.6rem, env(safe-area-inset-left, 0px));
@@ -2057,10 +2120,11 @@ body {
   }
   .top-stage {
     position: absolute;
-    top: 2px;
+    top: 3px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 4;
+    gap: 0.16rem;
+    z-index: 15;
   }
   .bottom-cards-box {
     padding: 0.12rem 0.45rem;
@@ -2068,14 +2132,15 @@ body {
   }
   .bottom-cards .card { width: 24px; height: 32px; }
   .bottom-cards .card-center-art { display: none; }
+  .bottom-used-mask { font-size: 0.52rem; letter-spacing: 0; }
   .mid-stage {
     grid-template-columns: 270px 1fr 270px;
     align-items: start;
-    margin-top: 14px;
+    margin-top: 34px;
     min-height: 0;
   }
   .seat-left .played-zone {
-    top: 2px;
+    top: 40px;
     left: 148px;
   }
   .seat-left .action-bubble {
@@ -2083,7 +2148,7 @@ body {
     left: 148px;
   }
   .seat-right .played-zone {
-    top: 2px;
+    top: 40px;
     right: 148px;
   }
   .seat-right .action-bubble {
@@ -2091,7 +2156,7 @@ body {
     right: 148px;
   }
   .center-felt {
-    margin-top: 38px;
+    margin-top: 52px;
   }
   .phase-banner {
     font-size: 0.68rem;
@@ -2150,8 +2215,8 @@ body {
 /* iPhone 實體橫向且未隱藏 Safari 工具列（可視高度 <= 330px）專屬防擠壓排版 */
 @media (max-height: 330px) {
   .hud-bar { padding: 0.14rem 0.45rem; }
-  .mid-stage { margin-top: 6px; }
-  .center-felt { margin-top: 32px; }
+  .mid-stage { margin-top: 30px; }
+  .center-felt { margin-top: 50px; }
   .player-card { padding: 0.14rem 0.32rem; gap: 0.22rem; }
   .avatar { width: 20px; height: 20px; font-size: 0.72rem; }
   .player-name { font-size: 0.66rem; }
