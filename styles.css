@@ -937,6 +937,24 @@ body {
   background: radial-gradient(circle at 50% 45%, rgba(167, 243, 208, 0.04) 0%, rgba(6, 78, 59, 0.26) 92%);
 }
 
+/* 國潮統一畫卷 SVG（底圖＋書法＋印章鎖定同一個 16:9 座標系，絕不跑位） */
+.fx-unified-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  animation: fxUnifiedKenBurns 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fxUnifiedKenBurns {
+  0%   { transform: scale(1.06); opacity: 0; filter: brightness(1.22); }
+  14%  { opacity: 1; filter: brightness(1.04); }
+  84%  { transform: scale(1.01); opacity: 1; filter: brightness(1); }
+  100% { transform: scale(1.0); opacity: 0; }
+}
+
 /* 國潮雙層毛筆書法與印章 SVG 動畫（書法 1：Yuji Boku） */
 .fx-calli-svg {
   position: absolute;

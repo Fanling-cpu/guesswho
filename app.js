@@ -289,12 +289,14 @@
         </div>`;
     }
     function renderCalliChar(ch, cls, x, y, size, rot, strokeColor, strokeW, gradId, rimColor) {
-      const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : "";
+      const outerOpen = rot ? `<g transform="rotate(${rot} ${x} ${y})">` : "<g>";
       return `
-        <g class="fx-calli-char ${cls}"${tr}>
-          <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${strokeColor}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round">${ch}</text>
-          <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="none" stroke="${rimColor}" stroke-width="3.2" stroke-linejoin="round" opacity="0.88">${ch}</text>
-          <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="url(#${gradId})">${ch}</text>
+        ${outerOpen}
+          <g class="fx-calli-char ${cls}">
+            <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${strokeColor}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round">${ch}</text>
+            <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="none" stroke="${rimColor}" stroke-width="3.2" stroke-linejoin="round" opacity="0.88">${ch}</text>
+            <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="url(#${gradId})">${ch}</text>
+          </g>
         </g>`;
     }
 
@@ -411,11 +413,12 @@
     if (type === "chain3") {
       return `
         <div class="fx-scene fx-scene-chain3">
-          <img class="fx-art-bg" src="./assets/fx_chain3.jpg?v=26" alt="" />
-          <div class="fx-art-vignette"></div>
-          <div class="fx-shimmer-layer"></div>
-          <svg class="fx-calli-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+          <svg class="fx-unified-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
             <defs>
+              <radialGradient id="fx-vig3" cx="50%" cy="45%" r="68%">
+                <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.04"/>
+                <stop offset="100%" stop-color="#78350f" stop-opacity="0.3"/>
+              </radialGradient>
               <linearGradient id="fx-g3" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#fffbe0"/>
                 <stop offset="35%" stop-color="#fde047"/>
@@ -433,32 +436,38 @@
                 <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#fde047" flood-opacity="0.45"/>
               </filter>
             </defs>
+            <image href="./assets/fx_chain3.jpg?v=26" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice"/>
+            <rect x="0" y="0" width="1600" height="900" fill="url(#fx-vig3)"/>
             <path class="fx-brush-swoosh" d="M325,585 Q585,520 915,578" stroke="url(#fx-sw3)" stroke-width="52" stroke-linecap="round" fill="none"/>
             <path class="fx-brush-swoosh" d="M355,612 Q615,568 890,602" stroke="#fef08a" stroke-opacity="0.32" stroke-width="3.5" stroke-linecap="round" fill="none"/>
             <g filter="url(#fx-sh3)">
-              ${renderCalliChar("三", "fx-ch-1", 408, 608, 134, -3, "#b91c1c", 20, "fx-g3", "#fef9c3")}
-              ${renderCalliChar("羊", "fx-ch-2", 542, 592, 152, 2,  "#b91c1c", 21, "fx-g3", "#fef9c3")}
-              ${renderCalliChar("開", "fx-ch-3", 686, 616, 142, -2, "#b91c1c", 20, "fx-g3", "#fef9c3")}
-              ${renderCalliChar("泰", "fx-ch-4", 826, 598, 148, 2.5,"#b91c1c", 21, "fx-g3", "#fef9c3")}
+              ${renderCalliChar("三", "fx-ch-1", 432, 608, 134, -3, "#b91c1c", 20, "fx-g3", "#fef9c3")}
+              ${renderCalliChar("羊", "fx-ch-2", 562, 592, 152, 2,  "#b91c1c", 21, "fx-g3", "#fef9c3")}
+              ${renderCalliChar("開", "fx-ch-3", 700, 616, 142, -2, "#b91c1c", 20, "fx-g3", "#fef9c3")}
+              ${renderCalliChar("泰", "fx-ch-4", 834, 598, 148, 2.5,"#b91c1c", 21, "fx-g3", "#fef9c3")}
             </g>
-            <g class="fx-seal-g" transform="translate(866, 614) rotate(-3)">
-              <rect x="0" y="0" width="44" height="94" rx="7" fill="#991b1b" fill-opacity="0.93" stroke="#fde68a" stroke-width="2.4"/>
-              <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#fde68a" stroke-width="1" stroke-opacity="0.55"/>
-              <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#fef08a" font-size="22">三</text>
-              <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#fef08a" font-size="22">連</text>
-              <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#fef08a" font-size="22">炸</text>
+            <g transform="translate(874, 614) rotate(-3)">
+              <g class="fx-seal-g">
+                <rect x="0" y="0" width="44" height="94" rx="7" fill="#991b1b" fill-opacity="0.93" stroke="#fde68a" stroke-width="2.4"/>
+                <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#fde68a" stroke-width="1" stroke-opacity="0.55"/>
+                <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#fef08a" font-size="22">三</text>
+                <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#fef08a" font-size="22">連</text>
+                <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#fef08a" font-size="22">炸</text>
+              </g>
             </g>
           </svg>
+          <div class="fx-shimmer-layer"></div>
         </div>`;
     }
     if (type === "chain4") {
       return `
         <div class="fx-scene fx-scene-chain4">
-          <img class="fx-art-bg" src="./assets/fx_chain4.jpg?v=26" alt="" />
-          <div class="fx-art-vignette"></div>
-          <div class="fx-shimmer-layer"></div>
-          <svg class="fx-calli-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+          <svg class="fx-unified-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
             <defs>
+              <radialGradient id="fx-vig4" cx="50%" cy="50%" r="68%">
+                <stop offset="0%" stop-color="#a5f3fc" stop-opacity="0.04"/>
+                <stop offset="100%" stop-color="#0f173e" stop-opacity="0.32"/>
+              </radialGradient>
               <linearGradient id="fx-g4" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#f0fdff"/>
                 <stop offset="38%" stop-color="#67e8f9"/>
@@ -476,6 +485,8 @@
                 <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#38bdf8" flood-opacity="0.48"/>
               </filter>
             </defs>
+            <image href="./assets/fx_chain4.jpg?v=26" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice"/>
+            <rect x="0" y="0" width="1600" height="900" fill="url(#fx-vig4)"/>
             <path class="fx-brush-swoosh" d="M550,652 Q770,680 1035,755" stroke="url(#fx-sw4)" stroke-width="58" stroke-linecap="round" fill="none"/>
             <path class="fx-brush-swoosh" d="M590,684 Q795,708 1015,782" stroke="#a5f3fc" stroke-opacity="0.3" stroke-width="3.5" stroke-linecap="round" fill="none"/>
             <g filter="url(#fx-sh4)">
@@ -484,24 +495,28 @@
               ${renderCalliChar("昇", "fx-ch-3", 836, 794, 150, -2, "#1e3a8a", 21, "fx-g4", "#e0f2fe")}
               ${renderCalliChar("平", "fx-ch-4", 982, 782, 140, 2.5,"#1e3a8a", 20, "fx-g4", "#e0f2fe")}
             </g>
-            <g class="fx-seal-g" transform="translate(1070, 698) rotate(2.5)">
-              <rect x="0" y="0" width="44" height="94" rx="7" fill="#172554" fill-opacity="0.93" stroke="#7dd3fc" stroke-width="2.4"/>
-              <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#7dd3fc" stroke-width="1" stroke-opacity="0.55"/>
-              <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#bae6fd" font-size="22">四</text>
-              <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#bae6fd" font-size="22">連</text>
-              <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#bae6fd" font-size="22">炸</text>
+            <g transform="translate(1070, 698) rotate(2.5)">
+              <g class="fx-seal-g">
+                <rect x="0" y="0" width="44" height="94" rx="7" fill="#172554" fill-opacity="0.93" stroke="#7dd3fc" stroke-width="2.4"/>
+                <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#7dd3fc" stroke-width="1" stroke-opacity="0.55"/>
+                <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#bae6fd" font-size="22">四</text>
+                <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#bae6fd" font-size="22">連</text>
+                <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#bae6fd" font-size="22">炸</text>
+              </g>
             </g>
           </svg>
+          <div class="fx-shimmer-layer"></div>
         </div>`;
     }
     if (type === "chain5") {
       return `
         <div class="fx-scene fx-scene-chain5">
-          <img class="fx-art-bg" src="./assets/fx_chain5.jpg?v=26" alt="" />
-          <div class="fx-art-vignette"></div>
-          <div class="fx-shimmer-layer"></div>
-          <svg class="fx-calli-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+          <svg class="fx-unified-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
             <defs>
+              <radialGradient id="fx-vig5" cx="50%" cy="45%" r="68%">
+                <stop offset="0%" stop-color="#a7f3d0" stop-opacity="0.04"/>
+                <stop offset="100%" stop-color="#064e3b" stop-opacity="0.28"/>
+              </radialGradient>
               <linearGradient id="fx-g5" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#d1fae5"/>
                 <stop offset="38%" stop-color="#5eead4"/>
@@ -519,6 +534,8 @@
                 <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#5eead4" flood-opacity="0.42"/>
               </filter>
             </defs>
+            <image href="./assets/fx_chain5.jpg?v=26" x="0" y="0" width="1600" height="900" preserveAspectRatio="xMidYMid slice"/>
+            <rect x="0" y="0" width="1600" height="900" fill="url(#fx-vig5)"/>
             <path class="fx-brush-swoosh" d="M982,475 Q975,620 980,765" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
             <path class="fx-brush-swoosh" d="M1132,548 Q1125,695 1130,835" stroke="url(#fx-sw5)" stroke-width="50" stroke-linecap="round" fill="none"/>
             <g filter="url(#fx-sh5)">
@@ -527,14 +544,17 @@
               ${renderCalliChar("獨", "fx-ch-3", 1132, 658, 148, -1.5,"#064e3b", 21, "fx-g5", "#ccfbf1")}
               ${renderCalliChar("尊", "fx-ch-4", 1126, 804, 142, 2,  "#064e3b", 20, "fx-g5", "#ccfbf1")}
             </g>
-            <g class="fx-seal-g" transform="translate(848, 638) rotate(-2)">
-              <rect x="0" y="0" width="44" height="94" rx="7" fill="#064e3b" fill-opacity="0.93" stroke="#5eead4" stroke-width="2.4"/>
-              <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#99f6e4" stroke-width="1" stroke-opacity="0.55"/>
-              <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#ccfbf1" font-size="22">五</text>
-              <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#ccfbf1" font-size="22">連</text>
-              <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#ccfbf1" font-size="22">炸</text>
+            <g transform="translate(848, 638) rotate(-2)">
+              <g class="fx-seal-g">
+                <rect x="0" y="0" width="44" height="94" rx="7" fill="#064e3b" fill-opacity="0.93" stroke="#5eead4" stroke-width="2.4"/>
+                <rect x="4" y="4" width="36" height="86" rx="4" fill="none" stroke="#99f6e4" stroke-width="1" stroke-opacity="0.55"/>
+                <text class="fx-seal-text" x="22" y="32" text-anchor="middle" fill="#ccfbf1" font-size="22">五</text>
+                <text class="fx-seal-text" x="22" y="58" text-anchor="middle" fill="#ccfbf1" font-size="22">連</text>
+                <text class="fx-seal-text" x="22" y="83" text-anchor="middle" fill="#ccfbf1" font-size="22">炸</text>
+              </g>
             </g>
           </svg>
+          <div class="fx-shimmer-layer"></div>
         </div>`;
     }
     if (type === "airplane") {
