@@ -260,34 +260,17 @@
   }
 
   function buildFxHtml(type) {
-    if (type === "rocket") {
+    function renderActionWord(ch, cls, x, y, size, strokeColor, strokeW, gradId, rimColor) {
       return `
-        <div class="fx-scene fx-scene-rocket">
-          <div class="rocket-trail"></div>
-          <svg class="rocket-ship" viewBox="0 0 160 360" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <g class="rocket-flame">
-              <path d="M52 212 Q80 355 108 212 Z" fill="url(#flameOuter)"/>
-              <path d="M64 212 Q80 310 96 212 Z" fill="#fef08a"/>
-            </g>
-            <path d="M46 168 L14 218 L48 206 Z" fill="#dc2626"/>
-            <path d="M114 168 L146 218 L112 206 Z" fill="#dc2626"/>
-            <path d="M80 12 C112 52 120 112 114 206 L46 206 C40 112 48 52 80 12 Z" fill="url(#bodyMetal)"/>
-            <path d="M80 12 C98 34 106 56 108 76 L52 76 C54 56 62 34 80 12 Z" fill="#dc2626"/>
-            <circle cx="80" cy="118" r="20" fill="#0ea5e9" stroke="#facc15" stroke-width="5"/>
-            <circle cx="74" cy="112" r="6" fill="#e0f2fe" opacity="0.8"/>
-            <rect x="54" y="198" width="52" height="16" rx="4" fill="#475569"/>
-            <defs>
-              <linearGradient id="bodyMetal" x1="46" y1="12" x2="114" y2="206" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#ffffff"/><stop offset="0.6" stop-color="#e2e8f0"/><stop offset="1" stop-color="#94a3b8"/>
-              </linearGradient>
-              <linearGradient id="flameOuter" x1="80" y1="212" x2="80" y2="355" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#fef08a"/><stop offset="0.45" stop-color="#f97316"/><stop offset="1" stop-color="#dc2626" stop-opacity="0"/>
-              </linearGradient>
-            </defs>
-          </svg>
-          <div class="fx-word fx-word-rocket">火箭！</div>
-        </div>`;
+        <g class="fx-calli-char ${cls}">
+          <g class="fx-action-skew">
+            <text class="fx-action-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${strokeColor}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round">${ch}</text>
+            <text class="fx-action-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="none" stroke="${rimColor}" stroke-width="3.2" stroke-linejoin="round" opacity="0.9">${ch}</text>
+            <text class="fx-action-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="url(#${gradId})">${ch}</text>
+          </g>
+        </g>`;
     }
+
     function renderCalliChar(ch, cls, x, y, size, rot, strokeColor, strokeW, gradId, rimColor) {
       const outerOpen = rot ? `<g transform="rotate(${rot} ${x} ${y})">` : "<g>";
       return `
@@ -298,6 +281,100 @@
             <text class="fx-calli-text" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="url(#${gradId})">${ch}</text>
           </g>
         </g>`;
+    }
+
+    if (type === "rocket") {
+      return `
+        <div class="fx-scene fx-scene-rocket">
+          <canvas class="fx-particle-canvas"></canvas>
+          <svg class="fx-calli-svg fx-misc-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fx-rk-hull" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#64748b"/>
+                <stop offset="25%" stop-color="#f1f5f9"/>
+                <stop offset="48%" stop-color="#ffffff"/>
+                <stop offset="76%" stop-color="#cbd5e1"/>
+                <stop offset="100%" stop-color="#334155"/>
+              </linearGradient>
+              <linearGradient id="fx-rk-red" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#7f1d1d"/>
+                <stop offset="35%" stop-color="#ef4444"/>
+                <stop offset="65%" stop-color="#dc2626"/>
+                <stop offset="100%" stop-color="#450a0a"/>
+              </linearGradient>
+              <linearGradient id="fx-rk-gold" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#92400e"/>
+                <stop offset="45%" stop-color="#fde047"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+              <linearGradient id="fx-rk-glass" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e0f2fe"/>
+                <stop offset="42%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#0369a1"/>
+              </linearGradient>
+              <linearGradient id="fx-rk-flame-out" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="28%" stop-color="#fde047"/>
+                <stop offset="68%" stop-color="#f97316" stop-opacity="0.85"/>
+                <stop offset="100%" stop-color="#dc2626" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="fx-rk-flame-in" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="60%" stop-color="#fef08a"/>
+                <stop offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+              </linearGradient>
+              <radialGradient id="fx-rk-pad" cx="50%" cy="94%" r="54%">
+                <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.88"/>
+                <stop offset="32%" stop-color="#fb923c" stop-opacity="0.48"/>
+                <stop offset="68%" stop-color="#9a3412" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="fx-rk-txt" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="38%" stop-color="#fde047"/>
+                <stop offset="76%" stop-color="#f97316"/>
+                <stop offset="100%" stop-color="#dc2626"/>
+              </linearGradient>
+            </defs>
+            <rect class="fx-rk-pad-glow" x="0" y="0" width="1600" height="900" fill="url(#fx-rk-pad)"/>
+            <g transform="translate(800, 440)">
+              <g class="fx-rk-vehicle">
+                <g transform="translate(0, 188)">
+                  <g class="fx-rk-flame">
+                    <path d="M-48,0 C-92,120 -80,268 -16,385 C-4,405 4,405 16,385 C80,268 92,120 48,0 Z" fill="url(#fx-rk-flame-out)"/>
+                    <path d="M-28,0 C-50,95 -40,200 -6,295 C0,312 0,312 6,295 C40,200 50,95 28,0 Z" fill="url(#fx-rk-flame-in)"/>
+                    <polygon points="0,32 18,62 0,92 -18,62" fill="#ffffff" opacity="0.92"/>
+                    <polygon points="0,104 13,130 0,156 -13,130" fill="#fef08a" opacity="0.78"/>
+                  </g>
+                </g>
+                <path d="M-56,72 L-122,190 L-98,205 L-52,162 Z" fill="url(#fx-rk-red)" stroke="#450a0a" stroke-width="2"/>
+                <path d="M56,72 L122,190 L98,205 L52,162 Z" fill="url(#fx-rk-red)" stroke="#450a0a" stroke-width="2"/>
+                <line x1="-60" y1="86" x2="-112" y2="184" stroke="#fde047" stroke-width="2.5" opacity="0.8"/>
+                <line x1="60" y1="86" x2="112" y2="184" stroke="#fde047" stroke-width="2.5" opacity="0.8"/>
+                <path d="M-76,42 C-76,12 -64,-2 -58,-2 L-50,42 L-50,174 L-76,174 Z" fill="url(#fx-rk-hull)" stroke="#334155" stroke-width="1.6"/>
+                <path d="M76,42 C76,12 64,-2 58,-2 L50,42 L50,174 L76,174 Z" fill="url(#fx-rk-hull)" stroke="#334155" stroke-width="1.6"/>
+                <rect x="-76" y="138" width="26" height="10" fill="url(#fx-rk-red)"/>
+                <rect x="50" y="138" width="26" height="10" fill="url(#fx-rk-red)"/>
+                <path d="M-42,166 L-52,194 L52,194 L42,166 Z" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                <rect x="-48" y="160" width="96" height="14" rx="4" fill="#334155" stroke="#94a3b8" stroke-width="1.4"/>
+                <path d="M0,-275 C42,-220 62,-135 58,30 L52,166 L-52,166 L-58,30 C-62,-135 -42,-220 0,-275 Z" fill="url(#fx-rk-hull)" stroke="#334155" stroke-width="2.2"/>
+                <path d="M0,-275 C26,-240 44,-195 51,-152 L-51,-152 C-44,-195 -26,-240 0,-275 Z" fill="url(#fx-rk-red)"/>
+                <rect x="-52" y="-154" width="104" height="11" rx="2" fill="url(#fx-rk-gold)"/>
+                <rect x="-56" y="108" width="112" height="12" rx="2" fill="url(#fx-rk-red)"/>
+                <rect x="-55" y="120" width="110" height="5" fill="url(#fx-rk-gold)"/>
+                <circle cx="0" cy="-64" r="32" fill="#1e293b" stroke="url(#fx-rk-gold)" stroke-width="5"/>
+                <circle cx="0" cy="-64" r="24" fill="url(#fx-rk-glass)"/>
+                <ellipse cx="-7" cy="-72" rx="8" ry="4.5" transform="rotate(-30 -7 -72)" fill="#ffffff" opacity="0.85"/>
+                <line x1="-54" y1="18" x2="54" y2="18" stroke="#64748b" stroke-width="1.5" opacity="0.55"/>
+                <path d="M-8,88 L-10,192 L10,192 L8,88 Z" fill="url(#fx-rk-red)" stroke="#450a0a" stroke-width="1.5"/>
+              </g>
+            </g>
+            <g>
+              ${renderActionWord("火", "fx-ch-1", 695, 575, 168, "#7c1d11", 22, "fx-rk-txt", "#fffbeb")}
+              ${renderActionWord("箭", "fx-ch-2", 905, 575, 168, "#7c1d11", 22, "fx-rk-txt", "#fffbeb")}
+            </g>
+          </svg>
+        </div>`;
     }
 
     function renderFirecrackerGlyph(x, y, angle, scale = 1) {
@@ -556,21 +633,124 @@
     if (type === "airplane") {
       return `
         <div class="fx-scene fx-scene-airplane">
-          <svg class="jet-svg" viewBox="0 0 320 140" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M20 74 L125 60 L250 42 C288 38 308 50 310 62 C308 74 282 82 246 84 L128 84 L38 96 Z" fill="#f8fafc"/>
-            <path d="M132 60 L82 14 L118 14 L184 56 Z" fill="#38bdf8"/>
-            <path d="M132 82 L88 128 L122 128 L184 82 Z" fill="#0284c7"/>
-            <path d="M24 72 L6 38 L28 38 L52 68 Z" fill="#0ea5e9"/>
-            <ellipse cx="268" cy="58" rx="18" ry="6" fill="#0369a1"/>
+          <canvas class="fx-particle-canvas"></canvas>
+          <svg class="fx-calli-svg fx-misc-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fx-jet-metal" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f8fafc"/>
+                <stop offset="45%" stop-color="#cbd5e1"/>
+                <stop offset="80%" stop-color="#64748b"/>
+                <stop offset="100%" stop-color="#334155"/>
+              </linearGradient>
+              <linearGradient id="fx-jet-wing" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e2e8f0"/>
+                <stop offset="55%" stop-color="#94a3b8"/>
+                <stop offset="100%" stop-color="#475569"/>
+              </linearGradient>
+              <linearGradient id="fx-jet-canopy" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e0f2fe"/>
+                <stop offset="35%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#0c4a6e"/>
+              </linearGradient>
+              <linearGradient id="fx-jet-burn" x1="1" y1="0" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="32%" stop-color="#38bdf8" stop-opacity="0.95"/>
+                <stop offset="72%" stop-color="#6366f1" stop-opacity="0.5"/>
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="fx-jet-trail" x1="1" y1="0" x2="0" y2="0">
+                <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.78"/>
+                <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.34"/>
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="fx-air-txt" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="42%" stop-color="#7dd3fc"/>
+                <stop offset="100%" stop-color="#0284c7"/>
+              </linearGradient>
+            </defs>
+            <line class="fx-jet-trail-line" x1="40" y1="450" x2="920" y2="450" stroke="url(#fx-jet-trail)" stroke-width="26" stroke-linecap="round" opacity="0.45"/>
+            <line class="fx-jet-trail-line" x1="20" y1="242" x2="720" y2="242" stroke="url(#fx-jet-trail)" stroke-width="7" stroke-linecap="round" opacity="0.68"/>
+            <line class="fx-jet-trail-line" x1="20" y1="658" x2="720" y2="658" stroke="url(#fx-jet-trail)" stroke-width="7" stroke-linecap="round" opacity="0.68"/>
+            <ellipse class="fx-jet-sonic" cx="800" cy="450" rx="68" ry="225" fill="none" stroke="#e0f2fe" stroke-width="10" stroke-opacity="0.46"/>
+            <ellipse class="fx-jet-sonic" cx="800" cy="450" rx="46" ry="170" fill="#bae6fd" fill-opacity="0.16" stroke="#7dd3fc" stroke-width="4" stroke-opacity="0.68"/>
+            <g transform="translate(800, 450) scale(1.16)">
+              <g class="fx-jet-vehicle">
+                <path d="M-195,-14 L-385,-20 L-195,-3 Z" fill="url(#fx-jet-burn)"/>
+                <path d="M-195,14 L-385,20 L-195,3 Z" fill="url(#fx-jet-burn)"/>
+                <polygon points="-135,-18 -212,-82 -185,-88 -95,-20" fill="url(#fx-jet-wing)" stroke="#334155" stroke-width="1.6"/>
+                <polygon points="-135,18 -212,82 -185,88 -95,20" fill="url(#fx-jet-wing)" stroke="#334155" stroke-width="1.6"/>
+                <polygon points="48,-16 -96,-186 -142,-176 -84,-22" fill="url(#fx-jet-wing)" stroke="#334155" stroke-width="1.8"/>
+                <polygon points="48,16 -96,186 -142,176 -84,22" fill="url(#fx-jet-wing)" stroke="#334155" stroke-width="1.8"/>
+                <line x1="-18" y1="-44" x2="-104" y2="-160" stroke="#475569" stroke-width="1.5" opacity="0.6"/>
+                <line x1="-18" y1="44" x2="-104" y2="160" stroke="#475569" stroke-width="1.5" opacity="0.6"/>
+                <circle cx="-116" cy="-180" r="4.5" fill="#ef4444"/>
+                <circle cx="-116" cy="180" r="4.5" fill="#22c55e"/>
+                <rect x="-198" y="-24" width="46" height="19" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+                <rect x="-198" y="5" width="46" height="19" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+                <path d="M235,0 C185,-14 118,-25 32,-26 L-172,-22 L-185,0 L-172,22 L32,26 C118,25 185,14 235,0 Z" fill="url(#fx-jet-metal)" stroke="#334155" stroke-width="1.8"/>
+                <path d="M58,-22 L-145,-12 L-145,12 L58,22 Z" fill="#e2e8f0" opacity="0.45"/>
+                <polygon points="-108,-14 -176,-54 -192,-46 -142,-12" fill="#64748b" stroke="#1e293b" stroke-width="1.4"/>
+                <polygon points="-108,14 -176,54 -192,46 -142,12" fill="#64748b" stroke="#1e293b" stroke-width="1.4"/>
+                <path d="M132,0 C114,-11 66,-13 38,0 C66,13 114,11 132,0 Z" fill="url(#fx-jet-canopy)" stroke="#e0f2fe" stroke-width="1.6"/>
+                <path d="M114,-3 C98,-8 72,-8 58,-3" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.85"/>
+              </g>
+            </g>
+            <g>
+              ${renderActionWord("飛", "fx-ch-1", 695, 675, 166, "#0c4a6e", 22, "fx-air-txt", "#e0f2fe")}
+              ${renderActionWord("機", "fx-ch-2", 905, 675, 166, "#0c4a6e", 22, "fx-air-txt", "#e0f2fe")}
+            </g>
           </svg>
-          <div class="fx-word fx-word-air">飛機！</div>
         </div>`;
     }
     if (type === "double_seq") {
+      function miniPairGhost(cls, x, y, rot, label) {
+        return `
+          <g transform="translate(${x}, ${y}) rotate(${rot})">
+            <g class="fx-pair-ghost ${cls}">
+              <rect x="-34" y="-44" width="46" height="66" rx="7" fill="#1e1b4b" fill-opacity="0.86" stroke="#fde047" stroke-width="2.5"/>
+              <text x="-23" y="-21" fill="#fde047" font-size="18" font-weight="900">${label}</text>
+              <rect x="-10" y="-34" width="46" height="66" rx="7" fill="#3b0764" fill-opacity="0.92" stroke="#f0abfc" stroke-width="2.6"/>
+              <text x="1" y="-11" fill="#fef08a" font-size="18" font-weight="900">${label}</text>
+            </g>
+          </g>`;
+      }
       return `
         <div class="fx-scene fx-scene-double">
-          <div class="ribbon-streak"></div>
-          <div class="fx-word fx-word-double">連對！</div>
+          <canvas class="fx-particle-canvas"></canvas>
+          <svg class="fx-calli-svg fx-misc-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fx-rib-a" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#fde047" stop-opacity="0"/>
+                <stop offset="22%" stop-color="#fde047" stop-opacity="0.95"/>
+                <stop offset="78%" stop-color="#f59e0b" stop-opacity="0.9"/>
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="fx-rib-b" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#e879f9" stop-opacity="0"/>
+                <stop offset="22%" stop-color="#e879f9" stop-opacity="0.92"/>
+                <stop offset="78%" stop-color="#a855f7" stop-opacity="0.88"/>
+                <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="fx-ds-txt" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fffbeb"/>
+                <stop offset="40%" stop-color="#fde047"/>
+                <stop offset="78%" stop-color="#f472b6"/>
+                <stop offset="100%" stop-color="#c026d3"/>
+              </linearGradient>
+            </defs>
+            <path class="fx-pair-ribbon-a" d="M60,565 C310,365 560,695 820,495 C1060,315 1280,625 1540,435" stroke="url(#fx-rib-a)" stroke-width="22" stroke-linecap="round" fill="none"/>
+            <path class="fx-pair-ribbon-a" d="M60,565 C310,365 560,695 820,495 C1060,315 1280,625 1540,435" stroke="#ffffff" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path class="fx-pair-ribbon-b" d="M60,435 C310,635 560,305 820,515 C1060,695 1280,365 1540,565" stroke="url(#fx-rib-b)" stroke-width="22" stroke-linecap="round" fill="none"/>
+            <path class="fx-pair-ribbon-b" d="M60,435 C310,635 560,305 820,515 C1060,695 1280,365 1540,565" stroke="#fae8ff" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" fill="none"/>
+            ${miniPairGhost("fx-pg-1", 625, 315, -10, "Q")}
+            ${miniPairGhost("fx-pg-2", 800, 290, 0,   "K")}
+            ${miniPairGhost("fx-pg-3", 975, 315, 10,  "A")}
+            <g>
+              ${renderCalliChar("連", "fx-ch-1", 675, 565, 196, -4, "#4c1d95", 22, "fx-ds-txt", "#fef9c3")}
+              ${renderCalliChar("對", "fx-ch-2", 925, 548, 204, 3.5,"#4c1d95", 22, "fx-ds-txt", "#fef9c3")}
+            </g>
+          </svg>
         </div>`;
     }
     if (type === "spring") {
@@ -581,14 +761,79 @@
     }
     return `
       <div class="fx-scene fx-scene-bomb">
-        <div class="bomb-ring"></div>
-        <div class="fx-word fx-word-bomb">💣 炸彈！</div>
+        <canvas class="fx-particle-canvas"></canvas>
+        <svg class="fx-calli-svg fx-misc-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="fx-mc-glow" cx="50%" cy="68%" r="42%">
+              <stop offset="0%" stop-color="#fde047" stop-opacity="0.68"/>
+              <stop offset="38%" stop-color="#f97316" stop-opacity="0.4"/>
+              <stop offset="78%" stop-color="#7c2d12" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="fx-mc-stem" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#44403c"/>
+              <stop offset="22%" stop-color="#ea580c"/>
+              <stop offset="50%" stop-color="#fde047"/>
+              <stop offset="78%" stop-color="#ea580c"/>
+              <stop offset="100%" stop-color="#292524"/>
+            </linearGradient>
+            <radialGradient id="fx-mc-cap-top" cx="50%" cy="72%" r="62%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="30%" stop-color="#f97316"/>
+              <stop offset="62%" stop-color="#9a3412"/>
+              <stop offset="86%" stop-color="#44403c"/>
+              <stop offset="100%" stop-color="#1c1917"/>
+            </radialGradient>
+            <radialGradient id="fx-mc-cap-lobe" cx="50%" cy="68%" r="65%">
+              <stop offset="0%" stop-color="#fde047"/>
+              <stop offset="38%" stop-color="#ea580c"/>
+              <stop offset="74%" stop-color="#57534e"/>
+              <stop offset="100%" stop-color="#292524"/>
+            </radialGradient>
+            <radialGradient id="fx-mc-base" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fb923c" stop-opacity="0.72"/>
+              <stop offset="52%" stop-color="#57534e" stop-opacity="0.62"/>
+              <stop offset="100%" stop-color="#1c1917" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="fx-bm-txt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fffde7"/>
+              <stop offset="38%" stop-color="#fde047"/>
+              <stop offset="76%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#dc2626"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="1600" height="900" fill="url(#fx-mc-glow)"/>
+          <g class="fx-bomb-shock">
+            <ellipse cx="800" cy="660" rx="260" ry="72" fill="none" stroke="#fde047" stroke-width="14" stroke-opacity="0.28"/>
+            <ellipse cx="800" cy="660" rx="260" ry="72" fill="none" stroke="#fffbeb" stroke-width="4" stroke-opacity="0.8"/>
+          </g>
+          <g class="fx-mush-wrap">
+            <ellipse cx="800" cy="650" rx="265" ry="62" fill="url(#fx-mc-base)"/>
+            <circle cx="635" cy="645" r="78" fill="url(#fx-mc-base)"/>
+            <circle cx="965" cy="645" r="78" fill="url(#fx-mc-base)"/>
+            <path d="M712,645 C735,575 744,495 734,420 L866,420 C856,495 865,575 888,645 Z" fill="url(#fx-mc-stem)" opacity="0.94"/>
+            <path d="M758,640 C772,565 776,495 772,425 L828,425 C824,495 828,565 842,640 Z" fill="#fef08a" opacity="0.65"/>
+            <ellipse class="fx-mush-ring" cx="800" cy="518" rx="168" ry="26" fill="none" stroke="#f8fafc" stroke-width="11" stroke-opacity="0.55"/>
+            <ellipse class="fx-mush-ring" cx="800" cy="518" rx="142" ry="20" fill="none" stroke="#fed7aa" stroke-width="4" stroke-opacity="0.65"/>
+            <circle cx="622" cy="368" r="96" fill="url(#fx-mc-cap-lobe)"/>
+            <circle cx="978" cy="368" r="96" fill="url(#fx-mc-cap-lobe)"/>
+            <circle cx="695" cy="292" r="118" fill="url(#fx-mc-cap-top)"/>
+            <circle cx="905" cy="292" r="118" fill="url(#fx-mc-cap-top)"/>
+            <circle cx="800" cy="245" r="142" fill="url(#fx-mc-cap-top)"/>
+            <ellipse cx="800" cy="405" rx="228" ry="62" fill="url(#fx-mc-cap-lobe)"/>
+            <ellipse cx="800" cy="415" rx="158" ry="38" fill="#fde047" opacity="0.52"/>
+          </g>
+          <g>
+            ${renderActionWord("炸", "fx-ch-1", 695, 425, 168, "#7f1d1d", 22, "fx-bm-txt", "#fef9c3")}
+            ${renderActionWord("彈", "fx-ch-2", 905, 425, 168, "#7f1d1d", 22, "fx-bm-txt", "#fef9c3")}
+          </g>
+        </svg>
       </div>`;
   }
 
   let fxChain2RafId = null;
 
-  function launchChain2Particles(canvas, durationMs = 1400) {
+  function launchFxParticles(kind, canvas, durationMs = 1400) {
     if (!canvas) return;
     if (fxChain2RafId) {
       cancelAnimationFrame(fxChain2RafId);
@@ -598,75 +843,190 @@
     if (!ctx) return;
     const rawW = canvas.clientWidth || window.innerWidth;
     const rawH = canvas.clientHeight || window.innerHeight;
-    const scaleDown = rawW > 960 ? 960 / rawW : 1;
-    const w = (canvas.width = Math.max(320, Math.round(rawW * scaleDown)));
-    const h = (canvas.height = Math.max(200, Math.round(rawH * scaleDown)));
-    const palette = ["#fffbeb", "#fde047", "#f59e0b", "#ef4444", "#fb923c"];
-    const particles = [];
+    const sc = rawW > 960 ? 960 / rawW : 1;
+    const w = (canvas.width = Math.max(320, Math.round(rawW * sc)));
+    const h = (canvas.height = Math.max(200, Math.round(rawH * sc)));
+    const list = [];
 
-    function addBurst(cx, cy, count, speedMul) {
-      for (let i = 0; i < count; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = (2.4 + Math.random() * 9.5) * speedMul * scaleDown;
-        const isPaper = Math.random() < 0.3;
-        particles.push({
-          x: cx,
+    if (kind === "chain2") {
+      const palette = ["#fffbeb", "#fde047", "#f59e0b", "#ef4444", "#fb923c"];
+      const addBurst = (cx, cy, count, speedMul) => {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (2.4 + Math.random() * 9.5) * speedMul * sc;
+          const isPaper = Math.random() < 0.3;
+          list.push({
+            kind: isPaper ? "paper" : "spark",
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (isPaper ? 2.2 : 1.3) * sc,
+            r: (isPaper ? 6 + Math.random() * 6 : 2.0 + Math.random() * 3.6) * sc,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            alpha: 1,
+            decay: isPaper ? 0.013 + Math.random() * 0.008 : 0.02 + Math.random() * 0.015,
+            g: (isPaper ? 0.13 : 0.2) * sc,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.24,
+          });
+        }
+      };
+      addBurst(w * 0.22, h * 0.48, 28, 0.95);
+      addBurst(w * 0.78, h * 0.48, 28, 0.95);
+      addBurst(w * 0.5,  h * 0.48, 22, 1.1);
+    } else if (kind === "rocket") {
+      for (let i = 0; i < 38; i++) {
+        const dir = i % 2 === 0 ? -1 : 1;
+        list.push({
+          kind: "smoke",
+          x: w * 0.5 + (Math.random() - 0.5) * 75 * sc,
+          y: h * 0.92 + (Math.random() - 0.5) * 32 * sc,
+          vx: dir * (2.0 + Math.random() * 6.0) * sc,
+          vy: -(0.3 + Math.random() * 1.8) * sc,
+          r: (18 + Math.random() * 34) * sc,
+          vr: 0.45 * sc,
+          color: i % 3 === 0 ? "#fffbeb" : "#e2e8f0",
+          alpha: 0.65,
+          decay: 0.009 + Math.random() * 0.006,
+        });
+      }
+      for (let i = 0; i < 40; i++) {
+        const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+        const spd = (3 + Math.random() * 8.5) * sc;
+        list.push({
+          kind: "spark",
+          x: w * 0.5 + (Math.random() - 0.5) * 44 * sc,
+          y: h * 0.88,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd * 0.6,
+          r: (2 + Math.random() * 3) * sc,
+          color: i % 2 ? "#fde047" : "#fb923c",
+          alpha: 1,
+          decay: 0.017 + Math.random() * 0.014,
+          g: 0.16 * sc,
+        });
+      }
+    } else if (kind === "airplane") {
+      for (let i = 0; i < 42; i++) {
+        list.push({
+          kind: "streak",
+          x: Math.random() * w * 0.75,
+          y: h * (0.33 + Math.random() * 0.34),
+          vx: (15 + Math.random() * 14) * sc,
+          vy: 0,
+          r: (1.5 + Math.random() * 2.4) * sc,
+          color: i % 2 ? "#e0f2fe" : "#38bdf8",
+          alpha: 0.85,
+          decay: 0.022 + Math.random() * 0.014,
+        });
+      }
+    } else if (kind === "double_seq") {
+      for (let i = 0; i < 48; i++) {
+        const t = i / 48;
+        list.push({
+          kind: "spark",
+          x: w * (0.06 + t * 0.88),
+          y: h * (0.54 + Math.sin(t * Math.PI * 3) * 0.12),
+          vx: (1.2 + Math.random() * 3.2) * sc,
+          vy: (Math.random() - 0.5) * 3.0 * sc,
+          r: (2.2 + Math.random() * 3.2) * sc,
+          color: i % 2 ? "#fde047" : "#e879f9",
+          alpha: 1,
+          decay: 0.017 + Math.random() * 0.012,
+          g: 0.03 * sc,
+        });
+      }
+    } else if (kind === "bomb") {
+      const cx = w * 0.5;
+      const cy = h * 0.72;
+      for (let i = 0; i < 32; i++) {
+        const isCap = i < 16;
+        list.push({
+          kind: "smoke",
+          x: cx + (Math.random() - 0.5) * (isCap ? 130 : 90) * sc,
+          y: isCap ? h * 0.38 + (Math.random() - 0.5) * 65 * sc : cy + (Math.random() - 0.5) * 24 * sc,
+          vx: (Math.random() - 0.5) * (isCap ? 4.2 : 5.5) * sc,
+          vy: (isCap ? -1.4 - Math.random() * 1.8 : -0.4 - Math.random() * 1.0) * sc,
+          r: (18 + Math.random() * 28) * sc,
+          vr: 0.5 * sc,
+          color: i % 3 === 0 ? "#ea580c" : i % 3 === 1 ? "#78716c" : "#292524",
+          alpha: 0.62,
+          decay: 0.011 + Math.random() * 0.008,
+        });
+      }
+      for (let i = 0; i < 40; i++) {
+        const ang = -Math.PI * 0.1 - Math.random() * Math.PI * 0.8;
+        const spd = (2.8 + Math.random() * 8.5) * sc;
+        list.push({
+          kind: "spark",
+          x: cx + (Math.random() - 0.5) * 60 * sc,
           y: cy,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - (isPaper ? 2.2 : 1.3) * scaleDown,
-          size: (isPaper ? 6 + Math.random() * 6 : 2.0 + Math.random() * 3.6) * scaleDown,
-          color: palette[Math.floor(Math.random() * palette.length)],
+          vy: Math.sin(ang) * spd,
+          r: (2.0 + Math.random() * 3.5) * sc,
+          color: ["#fffbeb", "#fde047", "#f97316"][i % 3],
           alpha: 1,
-          decay: isPaper ? 0.013 + Math.random() * 0.008 : 0.02 + Math.random() * 0.015,
-          gravity: (isPaper ? 0.13 : 0.2) * scaleDown,
-          isPaper,
-          rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.24,
+          decay: 0.018 + Math.random() * 0.014,
+          g: 0.14 * sc,
         });
       }
     }
 
-    addBurst(w * 0.22, h * 0.48, 28, 0.95);
-    addBurst(w * 0.78, h * 0.48, 28, 0.95);
-    addBurst(w * 0.5,  h * 0.48, 22, 1.1);
-
     const start = performance.now();
     function tick(now) {
       ctx.clearRect(0, 0, w, h);
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.vx *= p.isPaper ? 0.97 : 0.96;
-        p.vy = p.vy * 0.98 + p.gravity;
         p.alpha -= p.decay;
-        p.rot += p.vrot;
         if (p.alpha <= 0) {
-          particles.splice(i, 1);
+          list.splice(i, 1);
           continue;
         }
         const a = Math.max(0, p.alpha);
-        if (p.isPaper) {
+        if (p.kind === "paper") {
+          p.vx *= 0.97;
+          p.vy = p.vy * 0.98 + (p.g || 0);
+          p.rot += p.vrot;
           ctx.save();
           ctx.globalAlpha = a;
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
           ctx.fillStyle = p.color;
-          ctx.fillRect(-p.size * 0.6, -p.size * 0.32, p.size * 1.2, p.size * 0.64);
+          ctx.fillRect(-p.r * 0.6, -p.r * 0.32, p.r * 1.2, p.r * 0.64);
           ctx.restore();
+        } else if (p.kind === "smoke") {
+          p.vx *= 0.96;
+          p.vy *= 0.96;
+          p.r += p.vr;
+          ctx.globalAlpha = a * 0.45;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === "streak") {
+          ctx.globalAlpha = a;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.r;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 3.5, p.y - p.vy * 3.5);
+          ctx.stroke();
         } else {
-          // 零 shadowBlur 雙層高效光暈（Mac Safari 60fps 零卡頓）
+          p.vx *= 0.96;
+          p.vy = p.vy * 0.98 + (p.g || 0);
           ctx.fillStyle = p.color;
           ctx.globalAlpha = a * 0.28;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 2.1, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.r * 2.1, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = a;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = p.color;
-          ctx.lineWidth = p.size * 0.85;
+          ctx.lineWidth = p.r * 0.85;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x - p.vx * 2.1, p.y - p.vy * 2.1);
@@ -674,7 +1034,7 @@
         }
       }
       ctx.globalAlpha = 1;
-      if (now - start < durationMs && particles.length > 0) {
+      if (now - start < durationMs && list.length > 0) {
         fxChain2RafId = requestAnimationFrame(tick);
       } else {
         ctx.clearRect(0, 0, w, h);
@@ -695,8 +1055,9 @@
     }
     el.fxOverlay.innerHTML = buildFxHtml(type);
     el.fxOverlay.hidden = false;
-    if (type === "chain2") {
-      launchChain2Particles(el.fxOverlay.querySelector(".fx-chain2-canvas"), durationMs);
+    if (type === "chain2" || type === "rocket" || type === "airplane" || type === "double_seq" || type === "bomb") {
+      const cvs = el.fxOverlay.querySelector(".fx-chain2-canvas, .fx-particle-canvas");
+      launchFxParticles(type, cvs, durationMs);
     }
     if (shake) {
       el.arena.classList.remove("shake");
@@ -993,7 +1354,10 @@
     const slot = seatToSlot(seatIdx);
     const zone = document.getElementById(`played-${slot}`);
     const b = document.getElementById(`bubble-${slot}`);
-    if (zone) zone.innerHTML = "";
+    if (zone) {
+      zone.innerHTML = "";
+      zone.classList.remove("bomb-cards-blast");
+    }
     if (b) b.hidden = true;
     const ann = E.annotateHandBombs(cards);
     for (const c of cards) {
@@ -1003,6 +1367,18 @@
           chainTag: ann.chainBadges.get(c.id) || "",
         })
       );
+    }
+    const playedInfo = E.analyzeHand(cards);
+    if (zone && playedInfo && playedInfo.type === "bomb") {
+      const ring = document.createElement("div");
+      ring.className = "bomb-card-ring";
+      zone.appendChild(ring);
+      void zone.offsetWidth;
+      zone.classList.add("bomb-cards-blast");
+      setTimeout(() => {
+        zone.classList.remove("bomb-cards-blast");
+        if (ring.parentNode === zone) ring.remove();
+      }, 1150);
     }
   }
 
@@ -1024,7 +1400,7 @@
 
     if (info.type === "rocket") {
       SND.playRocket();
-      showVisualFx("rocket", 1350, true);
+      showVisualFx("rocket", 1600, true);
       SND.speakCantonese("火箭！", true);
       return;
     }
@@ -1047,21 +1423,21 @@
 
     if (info.type === "bomb") {
       SND.playBomb();
-      showVisualFx("bomb", 1000, true);
+      showVisualFx("bomb", 1300, true);
       SND.speakCantonese("炸彈！", true);
       return;
     }
 
     if (info.type === "airplane" || info.type === "airplane_single" || info.type === "airplane_pair") {
       SND.playAirplane();
-      showVisualFx("airplane", 1100, false);
+      showVisualFx("airplane", 1250, false);
       SND.speakCantonese("飛機！", true);
       return;
     }
 
     if (info.type === "double_seq") {
       SND.playDoubleSeq();
-      showVisualFx("double_seq", 950, false);
+      showVisualFx("double_seq", 1200, false);
       SND.speakCantonese("連對！", true);
       return;
     }
@@ -2678,13 +3054,14 @@
       return;
     }
     const map = {
-      rocket: { ms: 1350, shake: true, say: "火箭！", sfx: () => SND.playRocket() },
+      rocket: { ms: 1600, shake: true, say: "火箭！", sfx: () => SND.playRocket() },
+      bomb: { ms: 1300, shake: true, say: "炸彈！", sfx: () => SND.playBomb() },
       chain2: { ms: 1450, shake: true, say: "雙炮齊響！", sfx: () => SND.playChain2() },
       chain3: { ms: 1350, shake: true, say: "三羊開泰！", sfx: () => SND.playChain3() },
       chain4: { ms: 1550, shake: true, say: "四海昇平！", sfx: () => SND.playChain4() },
       chain5: { ms: 1650, shake: true, say: "五嶽獨尊！", sfx: () => SND.playChain5() },
-      airplane: { ms: 1100, shake: false, say: "飛機！", sfx: () => SND.playAirplane() },
-      double_seq: { ms: 950, shake: false, say: "連對！", sfx: () => SND.playDoubleSeq() },
+      airplane: { ms: 1250, shake: false, say: "飛機！", sfx: () => SND.playAirplane() },
+      double_seq: { ms: 1200, shake: false, say: "連對！", sfx: () => SND.playDoubleSeq() },
       spring: { ms: 1400, shake: true, say: "春天！", sfx: () => SND.playWin(true) },
     };
     const cfg = map[type];

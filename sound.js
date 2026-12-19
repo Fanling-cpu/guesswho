@@ -25,6 +25,8 @@
   const REAL_SFX_URLS = {
     chain4: "./audio/sfx_chain4_whale.mp3?v=25",
     chain5: "./audio/sfx_chain5_eagle.mp3?v=25",
+    rocket: "./audio/sfx_rocket_takeoff.m4a?v=33",
+    bomb: "./audio/sfx_bomb_explode.m4a?v=33",
   };
   let realSfxPreloaded = false;
   function preloadRealSfx() {
@@ -162,11 +164,15 @@
     osc.stop(now + 0.96);
   }
 
-  // 普通炸彈音效
+  // 普通炸彈音效（溫和飽滿蘑菇雲爆破聲，離線備援 Web Audio）
   function playBomb() {
-    noiseBurst(0.38, "lowpass", 420, 1.2, 0.3, 0);
-    tone(110, 0.34, "sawtooth", 0.16, 0);
-    tone(65, 0.4, "sine", 0.22, 0.02);
+    if (muted) return;
+    playUrlOverlapping(REAL_SFX_URLS.bomb).then((ok) => {
+      if (!ok) {
+        noiseBurst(0.45, "lowpass", 420, 1.0, 0.28, 0);
+        tone(95, 0.42, "sine", 0.24, 0);
+      }
+    });
   }
 
   // 二連炸「雙炮齊響」專屬重爆音效：雙重巨爆衝擊波 + 密集連環炸裂聲
@@ -236,22 +242,15 @@
     });
   }
 
+  // 火箭升空轟鳴音效（真實多引擎點火升空爆裂聲，離線備援 Web Audio）
   function playRocket() {
-    const ac = ensureCtx();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(180, now);
-    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.58);
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    osc.start(now);
-    osc.stop(now + 0.74);
-    noiseBurst(0.65, "bandpass", 950, 0.8, 0.2, 0);
+    if (muted) return;
+    playUrlOverlapping(REAL_SFX_URLS.rocket).then((ok) => {
+      if (!ok) {
+        noiseBurst(0.95, "lowpass", 520, 0.9, 0.28, 0);
+        tone(82, 0.7, "sawtooth", 0.12, 0);
+      }
+    });
   }
 
   function playTick() {

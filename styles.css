@@ -58,14 +58,7 @@ body {
   z-index: 0;
 }
 
-.table-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 14px;
-  border-radius: 28px;
-  border: 2px solid rgba(251, 191, 36, 0.16);
-  pointer-events: none;
-}
+/* 已移除圍繞牌桌外圍嘅黃色邊框線 */
 
 /* 頂部浮動控制列（移除整條黑底頂部列，純圖示按鈕浮動於牌桌上方） */
 .hud-bar {
@@ -1079,6 +1072,216 @@ body {
   font-weight: 400;
 }
 
+/* 現代動感斜黑大字（字體 1：用於火箭／飛機／炸彈） */
+.fx-action-text {
+  font-family: "Noto Sans TC", "PingFang TC", "Heiti TC", sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.fx-action-skew {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: skewX(-7deg);
+}
+
+.fx-particle-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.fx-misc-svg {
+  z-index: 6;
+  animation: fxMiscFade 1.5s ease forwards;
+}
+
+.fx-scene-rocket .fx-misc-svg { animation-duration: 1.6s; }
+.fx-scene-airplane .fx-misc-svg { animation-duration: 1.25s; }
+.fx-scene-double .fx-misc-svg { animation-duration: 1.2s; }
+.fx-scene-bomb .fx-misc-svg { animation-duration: 1.3s; }
+
+/* 新版正中央重型銀紅火箭升空 */
+.fx-rk-vehicle {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: fxRkLiftoff 1.6s cubic-bezier(0.32, 0.04, 0.78, 0.28) forwards;
+}
+
+.fx-rk-flame {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: fxRkFlamePulse 0.09s ease-in-out infinite alternate;
+}
+
+.fx-rk-pad-glow {
+  animation: fxRkPadFade 1.55s ease-out forwards;
+}
+
+/* 新版正中央水平超音速戰機 */
+.fx-jet-vehicle {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: fxJetSweep 1.2s cubic-bezier(0.22, 0.65, 0.32, 1) forwards;
+}
+
+.fx-jet-trail-line {
+  stroke-dasharray: 1600;
+  stroke-dashoffset: 1600;
+  animation: fxSwooshDraw 0.65s ease-out forwards;
+}
+
+.fx-jet-sonic {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: fxJetSonicOut 0.7s ease-out 0.2s forwards;
+}
+
+/* 新版金紫雙軌連對 */
+.fx-pair-ribbon-a {
+  stroke-dasharray: 1800;
+  stroke-dashoffset: 1800;
+  animation: fxSwooshDraw 0.62s cubic-bezier(0.18, 0.85, 0.3, 1) forwards;
+}
+
+.fx-pair-ribbon-b {
+  stroke-dasharray: 1800;
+  stroke-dashoffset: 1800;
+  animation: fxSwooshDraw 0.68s cubic-bezier(0.18, 0.85, 0.3, 1) 0.07s forwards;
+}
+
+.fx-pair-ghost {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: fxPairGhostPop 0.56s cubic-bezier(0.18, 1.15, 0.35, 1) forwards;
+}
+
+.fx-pg-1 { animation-delay: 0.06s; }
+.fx-pg-2 { animation-delay: 0.14s; }
+.fx-pg-3 { animation-delay: 0.22s; }
+
+/* 新版炸彈蘑菇雲 ＋ 打出牌面即場爆破特效 */
+.fx-mush-wrap {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+  animation: fxMushRise 1.3s cubic-bezier(0.16, 0.9, 0.28, 1) forwards;
+}
+
+.fx-mush-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: fxMushRingOut 0.85s ease-out 0.12s forwards;
+}
+
+.fx-bomb-shock {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: fxC2ShockExpand 0.68s cubic-bezier(0.14, 0.86, 0.3, 1) forwards;
+}
+
+/* 普通炸彈牌面即時爆破震盪與烈焰擴散環 */
+.played-zone.bomb-cards-blast {
+  position: relative;
+  animation: fxBombCardsImpact 0.72s cubic-bezier(0.16, 1.25, 0.34, 1);
+}
+
+.played-zone.bomb-cards-blast .card {
+  box-shadow: 0 0 22px rgba(251, 146, 60, 0.98), 0 0 40px rgba(239, 68, 68, 0.75);
+}
+
+.bomb-card-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120px;
+  height: 120px;
+  margin-left: -60px;
+  margin-top: -60px;
+  border-radius: 50%;
+  border: 5px solid #fde047;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.72) 0%, rgba(249, 115, 22, 0.45) 45%, transparent 72%);
+  pointer-events: none;
+  z-index: 9;
+  animation: fxBombCardRingOut 0.78s cubic-bezier(0.16, 0.88, 0.3, 1) forwards;
+}
+
+@keyframes fxMiscFade {
+  0%, 84% { opacity: 1; }
+  100%    { opacity: 0; }
+}
+
+@keyframes fxRkLiftoff {
+  0%   { transform: translateY(380px) scale(0.96); opacity: 0.95; }
+  18%  { transform: translateY(230px) scale(1); opacity: 1; }
+  46%  { transform: translateY(10px) scale(1.03); opacity: 1; }
+  100% { transform: translateY(-960px) scale(0.9); opacity: 0.95; }
+}
+
+@keyframes fxRkFlamePulse {
+  0%   { transform: scaleY(0.92) scaleX(0.96); }
+  100% { transform: scaleY(1.12) scaleX(1.06); }
+}
+
+@keyframes fxRkPadFade {
+  0%   { opacity: 0; }
+  15%  { opacity: 1; }
+  75%  { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+
+@keyframes fxJetSweep {
+  0%   { transform: translateX(-920px) scale(0.84); opacity: 0; }
+  14%  { opacity: 1; }
+  52%  { transform: translateX(0px) scale(1.06); opacity: 1; }
+  100% { transform: translateX(960px) scale(0.94); opacity: 0; }
+}
+
+@keyframes fxJetSonicOut {
+  0%   { transform: scale(0.35); opacity: 0.88; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+
+@keyframes fxPairGhostPop {
+  0%   { opacity: 0; transform: scale(0.55) translateY(22px); }
+  68%  { opacity: 0.98; transform: scale(1.06) translateY(-3px); }
+  100% { opacity: 0.92; transform: scale(1) translateY(0); }
+}
+
+@keyframes fxMushRise {
+  0%   { transform: scale(0.25, 0.15) translateY(90px); opacity: 0.2; }
+  24%  { transform: scale(1.04, 1.06) translateY(-4px); opacity: 1; }
+  78%  { transform: scale(1.08, 1.1) translateY(-14px); opacity: 0.96; }
+  100% { transform: scale(1.14, 1.14) translateY(-22px); opacity: 0; }
+}
+
+@keyframes fxMushRingOut {
+  0%   { transform: scale(0.55); opacity: 0.85; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+@keyframes fxBombCardsImpact {
+  0%   { transform: scale(1.38); }
+  24%  { transform: scale(0.92) rotate(-2deg); }
+  48%  { transform: scale(1.08) rotate(1.5deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes fxBombCardRingOut {
+  0%   { transform: scale(0.35); opacity: 1; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
 .fx-seal-text {
   font-family: "Noto Serif TC", "Songti TC", serif;
   font-weight: 900;
@@ -1971,11 +2174,6 @@ body {
 
 /* 手機（直向與橫向）與平板響應式最佳化 */
 @media (max-width: 920px), (max-height: 540px) {
-  .table-backdrop::after {
-    inset: 6px;
-    border-radius: 16px;
-  }
-
   /* 頂部列收合為單行橫向滑動條，不再佔據畫面高度 */
   .hud-bar {
     flex-wrap: nowrap;
