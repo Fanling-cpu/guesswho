@@ -366,23 +366,19 @@
                 <stop offset="70%" stop-color="#f59e0b"/>
                 <stop offset="100%" stop-color="#ea580c"/>
               </linearGradient>
-              <filter id="fx-sh2" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#450a0a" flood-opacity="0.88"/>
-                <feDropShadow dx="0" dy="0" stdDeviation="18" flood-color="#f97316" flood-opacity="0.65"/>
-              </filter>
-              <filter id="fx-fc-sh" x="-25%" y="-25%" width="150%" height="150%">
-                <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#1a0303" flood-opacity="0.72"/>
-              </filter>
-              <filter id="fx-c2-blur" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="12"/>
-              </filter>
             </defs>
             <rect class="fx-c2-veil" x="0" y="0" width="1600" height="900" fill="url(#fx-c2-flash)"/>
-            <ellipse class="fx-c2-shock" cx="800" cy="465" rx="340" ry="220" fill="none" stroke="#fde047" stroke-width="14" stroke-opacity="0.32" filter="url(#fx-c2-blur)"/>
-            <ellipse class="fx-c2-shock-2" cx="800" cy="465" rx="440" ry="285" fill="none" stroke="#f97316" stroke-width="8" stroke-opacity="0.28" filter="url(#fx-c2-blur)"/>
+            <g class="fx-c2-shock">
+              <ellipse cx="800" cy="465" rx="340" ry="220" fill="none" stroke="#fde047" stroke-width="18" stroke-opacity="0.16"/>
+              <ellipse cx="800" cy="465" rx="340" ry="220" fill="none" stroke="#fde047" stroke-width="5" stroke-opacity="0.58"/>
+            </g>
+            <g class="fx-c2-shock-2">
+              <ellipse cx="800" cy="465" rx="440" ry="285" fill="none" stroke="#f97316" stroke-width="14" stroke-opacity="0.14"/>
+              <ellipse cx="800" cy="465" rx="440" ry="285" fill="none" stroke="#f97316" stroke-width="4" stroke-opacity="0.45"/>
+            </g>
             <path class="fx-brush-swoosh" d="M350,555 C520,340 1080,340 1250,545" stroke="#fde047" stroke-width="5" stroke-opacity="0.5" fill="none" stroke-linecap="round"/>
             <path class="fx-brush-swoosh" d="M390,375 C600,590 1000,590 1210,385" stroke="#fb923c" stroke-width="4" stroke-opacity="0.42" fill="none" stroke-linecap="round"/>
-            <g class="fx-c2-row-left" filter="url(#fx-fc-sh)">
+            <g class="fx-c2-row-left">
               <path d="M120,315 Q255,365 385,435" stroke="#fde047" stroke-width="5" fill="none" stroke-linecap="round"/>
               <path d="M120,315 Q255,365 385,435" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" fill="none"/>
               ${renderFirecrackerGlyph(138, 355, -24, 1.12)}
@@ -390,7 +386,7 @@
               ${renderFirecrackerGlyph(294, 424, -8,  1.22)}
               ${renderFirecrackerGlyph(376, 452, 0,   1.16)}
             </g>
-            <g class="fx-c2-row-right" filter="url(#fx-fc-sh)">
+            <g class="fx-c2-row-right">
               <path d="M1480,315 Q1345,365 1215,435" stroke="#fde047" stroke-width="5" fill="none" stroke-linecap="round"/>
               <path d="M1480,315 Q1345,365 1215,435" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" fill="none"/>
               ${renderFirecrackerGlyph(1462, 355, 24, 1.12)}
@@ -400,7 +396,7 @@
             </g>
             <path class="fx-brush-swoosh" d="M415,475 Q800,405 1185,468" stroke="url(#fx-c2-swoosh)" stroke-width="76" stroke-linecap="round" fill="none"/>
             <path class="fx-brush-swoosh" d="M445,510 Q800,458 1155,500" stroke="#fef08a" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round" fill="none"/>
-            <g filter="url(#fx-sh2)">
+            <g>
               ${renderCalliChar("雙", "fx-ch-1", 536, 495, 174, -4,  "#991b1b", 22, "fx-g2", "#fef9c3")}
               ${renderCalliChar("炮", "fx-ch-2", 712, 476, 158, 2.5, "#991b1b", 21, "fx-g2", "#fef9c3")}
               ${renderCalliChar("齊", "fx-ch-3", 884, 502, 160, -2.5,"#991b1b", 21, "fx-g2", "#fef9c3")}
@@ -600,36 +596,39 @@
     }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const w = (canvas.width = canvas.clientWidth || window.innerWidth);
-    const h = (canvas.height = canvas.clientHeight || window.innerHeight);
+    const rawW = canvas.clientWidth || window.innerWidth;
+    const rawH = canvas.clientHeight || window.innerHeight;
+    const scaleDown = rawW > 960 ? 960 / rawW : 1;
+    const w = (canvas.width = Math.max(320, Math.round(rawW * scaleDown)));
+    const h = (canvas.height = Math.max(200, Math.round(rawH * scaleDown)));
     const palette = ["#fffbeb", "#fde047", "#f59e0b", "#ef4444", "#fb923c"];
     const particles = [];
 
     function addBurst(cx, cy, count, speedMul) {
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = (2.6 + Math.random() * 10.5) * speedMul;
-        const isPaper = Math.random() < 0.28;
+        const spd = (2.4 + Math.random() * 9.5) * speedMul * scaleDown;
+        const isPaper = Math.random() < 0.3;
         particles.push({
           x: cx,
           y: cy,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - (isPaper ? 2.4 : 1.4),
-          size: isPaper ? 6 + Math.random() * 7 : 2.0 + Math.random() * 4.2,
+          vy: Math.sin(ang) * spd - (isPaper ? 2.2 : 1.3) * scaleDown,
+          size: (isPaper ? 6 + Math.random() * 6 : 2.0 + Math.random() * 3.6) * scaleDown,
           color: palette[Math.floor(Math.random() * palette.length)],
           alpha: 1,
-          decay: isPaper ? 0.012 + Math.random() * 0.008 : 0.019 + Math.random() * 0.016,
-          gravity: isPaper ? 0.14 : 0.21,
+          decay: isPaper ? 0.013 + Math.random() * 0.008 : 0.02 + Math.random() * 0.015,
+          gravity: (isPaper ? 0.13 : 0.2) * scaleDown,
           isPaper,
           rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.26,
+          vrot: (Math.random() - 0.5) * 0.24,
         });
       }
     }
 
-    addBurst(w * 0.22, h * 0.48, 46, 0.95);
-    addBurst(w * 0.78, h * 0.48, 46, 0.95);
-    addBurst(w * 0.5,  h * 0.48, 38, 1.1);
+    addBurst(w * 0.22, h * 0.48, 28, 0.95);
+    addBurst(w * 0.78, h * 0.48, 28, 0.95);
+    addBurst(w * 0.5,  h * 0.48, 22, 1.1);
 
     const start = performance.now();
     function tick(now) {
@@ -646,29 +645,35 @@
           particles.splice(i, 1);
           continue;
         }
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.alpha);
-        ctx.translate(p.x, p.y);
+        const a = Math.max(0, p.alpha);
         if (p.isPaper) {
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
           ctx.fillStyle = p.color;
           ctx.fillRect(-p.size * 0.6, -p.size * 0.32, p.size * 1.2, p.size * 0.64);
+          ctx.restore();
         } else {
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = 9;
+          // 零 shadowBlur 雙層高效光暈（Mac Safari 60fps 零卡頓）
           ctx.fillStyle = p.color;
+          ctx.globalAlpha = a * 0.28;
           ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = a;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = p.color;
           ctx.lineWidth = p.size * 0.85;
           ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(-p.vx * 2.1, -p.vy * 2.1);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 2.1, p.y - p.vy * 2.1);
           ctx.stroke();
         }
-        ctx.restore();
       }
+      ctx.globalAlpha = 1;
       if (now - start < durationMs && particles.length > 0) {
         fxChain2RafId = requestAnimationFrame(tick);
       } else {
@@ -772,8 +777,8 @@
     } else {
       el.hudRoom.hidden = true;
     }
-    el.hudBase.textContent = `底注：${fmtCompact(settings.baseBet)}`;
-    el.hudCap.textContent = settings.cap === 0 ? "封頂：不封頂" : `封頂：${fmtNum(settings.cap)}倍`;
+    if (el.hudBase) el.hudBase.textContent = `底注：${fmtCompact(settings.baseBet)}`;
+    if (el.hudCap) el.hudCap.textContent = settings.cap === 0 ? "封頂：不封頂" : `封頂：${fmtNum(settings.cap)}倍`;
 
     const mult = getPublicMultiplier(true);
     el.hudMult.textContent = `×${fmtNum(mult)}`;
@@ -2613,10 +2618,16 @@
   el.closeMultBtn.addEventListener("click", () => {
     el.multModal.hidden = true;
   });
+  const SOUND_ICON_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.22"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>`;
+  const SOUND_ICON_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.18"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`;
   el.soundToggleBtn.addEventListener("click", () => {
     const nextMuted = !SND.isMuted();
     SND.setMuted(nextMuted);
-    el.soundToggleBtn.textContent = nextMuted ? "音效語音：關" : "音效語音：開";
+    el.soundToggleBtn.innerHTML = nextMuted ? SOUND_ICON_OFF : SOUND_ICON_ON;
+    el.soundToggleBtn.classList.toggle("is-muted", nextMuted);
+    const label = nextMuted ? "音效語音：關" : "音效語音：開";
+    el.soundToggleBtn.title = label;
+    el.soundToggleBtn.setAttribute("aria-label", label);
   });
   if (el.autoPlayBtn) {
     el.autoPlayBtn.addEventListener("click", () => {

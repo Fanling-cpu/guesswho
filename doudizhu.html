@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Yuji+Boku&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=30" />
+  <link rel="stylesheet" href="./styles.css?v=31" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="./firebase-shared.js"></script>
@@ -21,15 +21,17 @@
   <div id="appShell">
   <div class="table-backdrop"></div>
 
-  <!-- 頂部資訊列 -->
+  <!-- 頂部資訊列（極簡圖示化） -->
   <header class="hud-bar">
     <div class="hud-left">
-      <a class="hud-btn" href="./index.html" style="text-decoration:none">← Miles的遊戲世界</a>
-      <div class="logo-badge">🃏 連炸</div>
+      <a class="hud-btn hud-icon-btn" href="./index.html" title="返回 Miles的遊戲世界" aria-label="返回 Miles的遊戲世界">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6"/>
+          <path d="M9 12h11"/>
+        </svg>
+      </a>
       <span class="hud-pill" id="hud-round">準備開局</span>
       <span class="hud-pill" id="hud-room" hidden>房號：—</span>
-      <span class="hud-pill" id="hud-base">底注：1,000</span>
-      <span class="hud-pill" id="hud-cap">封頂：不封頂</span>
     </div>
 
     <div class="hud-center">
@@ -41,13 +43,50 @@
     </div>
 
     <div class="hud-right">
-      <button class="hud-btn" id="fullscreen-btn">⛶ 全螢幕</button>
-      <button class="hud-btn" id="taunt-toggle-btn">吹水對白</button>
-      <button class="hud-btn" id="fx-preview-toggle-btn">特效預覽</button>
-      <button class="hud-btn" id="sound-toggle-btn">音效語音：開</button>
-      <button class="hud-btn" id="rules-btn">房間設定</button>
-      <button class="hud-btn danger" id="end-match-btn" hidden>結束對局</button>
-      <button class="hud-btn danger" id="restart-match-btn" hidden>重開對局</button>
+      <button class="hud-btn hud-icon-btn" id="fullscreen-btn" title="全螢幕" aria-label="全螢幕">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+        </svg>
+      </button>
+      <button class="hud-btn hud-icon-btn" id="taunt-toggle-btn" title="吹水對白" aria-label="吹水對白">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l1.9-5.2A8.5 8.5 0 1 1 21 11.5z"/>
+          <circle cx="9" cy="11.5" r="1" fill="currentColor" stroke="none"/>
+          <circle cx="12.5" cy="11.5" r="1" fill="currentColor" stroke="none"/>
+          <circle cx="16" cy="11.5" r="1" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button class="hud-btn hud-icon-btn hud-icon-fx" id="fx-preview-toggle-btn" title="特效預覽" aria-label="特效預覽">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2L12 2.5z" fill="currentColor" fill-opacity="0.22"/>
+          <path d="M19 3.5v3M17.5 5h3M5.5 17.5v2.5M4.25 18.75h2.5"/>
+        </svg>
+      </button>
+      <button class="hud-btn hud-icon-btn" id="sound-toggle-btn" title="音效語音：開" aria-label="音效語音：開">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.22"/>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+          <path d="M18.8 5.8a9 9 0 0 1 0 12.4"/>
+        </svg>
+      </button>
+      <button class="hud-btn hud-icon-btn" id="rules-btn" title="房間設定" aria-label="房間設定">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+      <button class="hud-btn hud-icon-btn danger" id="end-match-btn" title="結束對局" aria-label="結束對局" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v8"/>
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+        </svg>
+      </button>
+      <button class="hud-btn hud-icon-btn danger" id="restart-match-btn" title="重開對局" aria-label="重開對局" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -383,6 +422,6 @@
   <script src="./engine.js?v=19"></script>
   <script src="./ai.js?v=23"></script>
   <script src="./sound.js?v=26"></script>
-  <script src="./app.js?v=30"></script>
+  <script src="./app.js?v=31"></script>
 </body>
 </html>
