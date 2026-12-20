@@ -14,7 +14,7 @@
   const activeVoiceAudios = new Set();
 
   // 載入預先生成的靜態廣東話語音清單（讓 GitHub Pages／手機免後端即可播放神經網路人聲）
-  fetch("./audio/manifest.json")
+  fetch("./audio/manifest.json?v=38")
     .then((r) => (r.ok ? r.json() : null))
     .then((m) => {
       if (m) staticManifest = m;

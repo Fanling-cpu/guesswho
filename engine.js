@@ -44,8 +44,8 @@
     13: "傾",
     14: "煙",
     15: "二",
-    16: "細王",
-    17: "大王",
+    16: "黑鬼",
+    17: "紅鬼",
   };
 
   const CHAIN_LABELS = {
@@ -486,7 +486,7 @@
 
     // 三條
     if (len === 3 && entries.length === 1) {
-      return { type: "triple", mainRank: entries[0][0], length: 3, label: `三個${RANK_LABELS[entries[0][0]]}` };
+      return { type: "triple", mainRank: entries[0][0], length: 3, label: `三條${RANK_LABELS[entries[0][0]]}` };
     }
 
     // 普通炸彈（4張相同）
@@ -885,7 +885,7 @@
       case "pair":
         return `對${CANTONESE_RANK[info.mainRank] || RANK_LABELS[info.mainRank]}`;
       case "triple":
-        return `三個${CANTONESE_RANK[info.mainRank] || RANK_LABELS[info.mainRank]}`;
+        return `三條${CANTONESE_RANK[info.mainRank] || RANK_LABELS[info.mainRank]}`;
       case "triple_one":
         return "三帶一";
       case "triple_two":
