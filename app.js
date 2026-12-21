@@ -284,6 +284,16 @@
         </g>`;
     }
 
+    function renderSerifChar(ch, cls, x, y, size, rot, strokeColor, strokeW, gradId, rimColor) {
+      return `
+        <g transform="translate(${x}, ${y}) rotate(${rot})">
+          <g class="fx-calli-char ${cls}">
+            <text class="fx-serif-text" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="${size}" fill="none" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round">${ch}</text>
+            <text class="fx-serif-text" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="${size}" fill="url(#${gradId})" stroke="${rimColor}" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke fill">${ch}</text>
+          </g>
+        </g>`;
+    }
+
     if (type === "rocket") {
       return `
         <div class="fx-scene fx-scene-rocket">
@@ -754,6 +764,73 @@
           </svg>
         </div>`;
     }
+    if (type === "straight") {
+      const fanCards = [
+        { cls: "fx-sc-1", x: 525, y: 360, rot: -20, r: "10", suit: "♣", red: false },
+        { cls: "fx-sc-2", x: 660, y: 300, rot: -10, r: "J",  suit: "♦", red: true  },
+        { cls: "fx-sc-3", x: 800, y: 278, rot: 0,   r: "Q",  suit: "♠", red: false },
+        { cls: "fx-sc-4", x: 940, y: 300, rot: 10,  r: "K",  suit: "♥", red: true  },
+        { cls: "fx-sc-5", x: 1075, y: 360, rot: 20, r: "A",  suit: "♠", red: false },
+      ];
+      const fanCardsSvg = fanCards.map((c) => `
+        <g transform="translate(${c.x}, ${c.y}) rotate(${c.rot})">
+          <g class="fx-st-card ${c.cls}">
+            <rect x="-42" y="-58" width="84" height="116" rx="10" fill="#0f2942" fill-opacity="0.92" stroke="#38bdf8" stroke-width="3"/>
+            <rect x="-36" y="-52" width="72" height="104" rx="7" fill="#f8fafc"/>
+            <text x="-27" y="-26" fill="${c.red ? "#dc2626" : "#0f172a"}" font-size="24" font-weight="900">${c.r}</text>
+            <text x="0" y="22" text-anchor="middle" fill="${c.red ? "#dc2626" : "#0f172a"}" font-size="38">${c.suit}</text>
+            <rect x="-42" y="-58" width="84" height="116" rx="10" fill="none" stroke="#fde047" stroke-width="1.3" stroke-opacity="0.8"/>
+          </g>
+        </g>`).join("");
+      const ribs = [-56, -42, -28, -14, 0, 14, 28, 42, 56].map((deg) => {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const x2 = (Math.cos(rad) * 410).toFixed(1);
+        const y2 = (Math.sin(rad) * 410).toFixed(1);
+        return `<line x1="0" y1="0" x2="${x2}" y2="${y2}" stroke="#fde68a" stroke-opacity="0.34" stroke-width="2.2"/>`;
+      }).join("");
+      return `
+        <div class="fx-scene fx-scene-straight">
+          <canvas class="fx-particle-canvas"></canvas>
+          <svg class="fx-calli-svg fx-misc-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="fx-st-fanBg" cx="50%" cy="100%" r="92%">
+                <stop offset="0%" stop-color="#0c4a6e" stop-opacity="0.15"/>
+                <stop offset="38%" stop-color="#0284c7" stop-opacity="0.46"/>
+                <stop offset="76%" stop-color="#0ea5e9" stop-opacity="0.58"/>
+                <stop offset="100%" stop-color="#fef08a" stop-opacity="0.82"/>
+              </radialGradient>
+              <linearGradient id="fx-st-arc" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/>
+                <stop offset="20%" stop-color="#7dd3fc" stop-opacity="0.95"/>
+                <stop offset="50%" stop-color="#fef08a" stop-opacity="1"/>
+                <stop offset="80%" stop-color="#38bdf8" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="fx-st-txt" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="38%" stop-color="#e0f2fe"/>
+                <stop offset="72%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#fde047"/>
+              </linearGradient>
+            </defs>
+            <g transform="translate(800, 690)">
+              <g class="fx-st-fan">
+                <path d="M-360,-230 A425,425 0 0,1 360,-230 L125,-80 A148,148 0 0,0 -125,-80 Z"
+                      fill="url(#fx-st-fanBg)" stroke="#fde047" stroke-width="4" stroke-opacity="0.82"/>
+                ${ribs}
+                <path d="M-360,-230 A425,425 0 0,1 360,-230" fill="none" stroke="#fffbeb" stroke-width="5" stroke-opacity="0.8"/>
+              </g>
+            </g>
+            <path class="fx-st-arc" d="M260,520 Q800,145 1340,520" stroke="url(#fx-st-arc)" stroke-width="14" stroke-linecap="round" fill="none"/>
+            <path class="fx-st-arc" d="M310,565 Q800,215 1290,565" stroke="#e0f2fe" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round" fill="none"/>
+            ${fanCardsSvg}
+            <g>
+              ${renderSerifChar("順", "fx-ch-1", 678, 565, 198, -3, "#0c4a6e", 22, "fx-st-txt", "#fef9c3")}
+              ${renderSerifChar("子", "fx-ch-2", 922, 552, 202, 3,  "#0c4a6e", 22, "fx-st-txt", "#fef9c3")}
+            </g>
+          </svg>
+        </div>`;
+    }
     if (type === "spring") {
       return `
         <div class="fx-scene fx-scene-spring">
@@ -937,6 +1014,23 @@
           g: 0.03 * sc,
         });
       }
+    } else if (kind === "straight") {
+      for (let i = 0; i < 46; i++) {
+        const ang = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+        const dist = (110 + Math.random() * 160) * sc;
+        list.push({
+          kind: "spark",
+          x: w * 0.5 + Math.cos(ang) * dist,
+          y: h * 0.74 + Math.sin(ang) * dist,
+          vx: Math.cos(ang) * (2.2 + Math.random() * 3.4) * sc,
+          vy: Math.sin(ang) * (2.2 + Math.random() * 3.4) * sc,
+          r: (2.0 + Math.random() * 3.0) * sc,
+          color: i % 2 ? "#7dd3fc" : "#fef08a",
+          alpha: 1,
+          decay: 0.016 + Math.random() * 0.012,
+          g: 0.03 * sc,
+        });
+      }
     } else if (kind === "bomb") {
       const cx = w * 0.5;
       const cy = h * 0.72;
@@ -1056,7 +1150,7 @@
     }
     el.fxOverlay.innerHTML = buildFxHtml(type);
     el.fxOverlay.hidden = false;
-    if (type === "chain2" || type === "rocket" || type === "airplane" || type === "double_seq" || type === "bomb") {
+    if (type === "chain2" || type === "rocket" || type === "airplane" || type === "double_seq" || type === "straight" || type === "bomb") {
       const cvs = el.fxOverlay.querySelector(".fx-chain2-canvas, .fx-particle-canvas");
       launchFxParticles(type, cvs, durationMs);
     }
@@ -1399,6 +1493,7 @@
     if (info.type === "bomb") return 1050;
     if (info.type === "airplane" || info.type === "airplane_single" || info.type === "airplane_pair") return 1150;
     if (info.type === "double_seq") return 1000;
+    if (info.type === "straight") return 1000;
     return 0;
   }
 
@@ -1446,6 +1541,13 @@
       SND.playDoubleSeq();
       showVisualFx("double_seq", 1200, false);
       SND.speakCantonese("連對！", true);
+      return;
+    }
+
+    if (info.type === "straight") {
+      SND.playStraight();
+      showVisualFx("straight", 1250, false);
+      SND.speakCantonese("順子", true);
       return;
     }
 
@@ -3069,6 +3171,7 @@
       chain5: { ms: 1650, shake: true, say: "五嶽獨尊！", sfx: () => SND.playChain5() },
       airplane: { ms: 1250, shake: false, say: "飛機！", sfx: () => SND.playAirplane() },
       double_seq: { ms: 1200, shake: false, say: "連對！", sfx: () => SND.playDoubleSeq() },
+      straight: { ms: 1250, shake: false, say: "順子", sfx: () => SND.playStraight() },
       spring: { ms: 1400, shake: true, say: "春天！", sfx: () => SND.playWin(true) },
     };
     const cfg = map[type];

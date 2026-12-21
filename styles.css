@@ -1083,6 +1083,12 @@ body {
   font-weight: 400;
 }
 
+/* 經典粗宋體（書法 3：用於順子折扇大字） */
+.fx-serif-text {
+  font-family: "Noto Serif TC", "Songti TC", serif;
+  font-weight: 900;
+}
+
 /* 現代動感斜黑大字（字體 1：用於火箭／飛機／炸彈） */
 .fx-action-text {
   font-family: "Noto Sans TC", "PingFang TC", "Heiti TC", sans-serif;
@@ -1113,6 +1119,7 @@ body {
 .fx-scene-rocket .fx-misc-svg { animation-duration: 1.6s; }
 .fx-scene-airplane .fx-misc-svg { animation-duration: 1.25s; }
 .fx-scene-double .fx-misc-svg { animation-duration: 1.2s; }
+.fx-scene-straight .fx-misc-svg { animation-duration: 1.25s; }
 .fx-scene-bomb .fx-misc-svg { animation-duration: 1.3s; }
 
 /* 新版正中央重型銀紅火箭升空 */
@@ -1178,6 +1185,46 @@ body {
 .fx-pg-1 { animation-delay: 0.06s; }
 .fx-pg-2 { animation-delay: 0.14s; }
 .fx-pg-3 { animation-delay: 0.22s; }
+
+/* 新版青金折扇開順（方案 C） */
+.fx-st-fan {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+  animation: fxStFanUnfurl 0.52s cubic-bezier(0.16, 1.12, 0.3, 1) forwards;
+}
+
+.fx-st-arc {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: fxSwooshDraw 0.58s cubic-bezier(0.18, 0.86, 0.32, 1) 0.04s forwards;
+}
+
+.fx-st-card {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+  animation: fxStCardPop 0.46s cubic-bezier(0.16, 1.2, 0.32, 1) forwards;
+}
+
+.fx-sc-1 { animation-delay: 0.03s; }
+.fx-sc-2 { animation-delay: 0.08s; }
+.fx-sc-3 { animation-delay: 0.13s; }
+.fx-sc-4 { animation-delay: 0.18s; }
+.fx-sc-5 { animation-delay: 0.23s; }
+
+@keyframes fxStFanUnfurl {
+  0%   { opacity: 0; transform: scale(0.28) rotate(-26deg); }
+  65%  { opacity: 1; transform: scale(1.04) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes fxStCardPop {
+  0%   { opacity: 0; transform: translateY(38px) scale(0.55); }
+  70%  { opacity: 1; transform: translateY(-5px) scale(1.06); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 /* 新版炸彈蘑菇雲 ＋ 打出牌面即場爆破特效 */
 .fx-mush-wrap {

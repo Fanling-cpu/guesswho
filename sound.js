@@ -146,6 +146,40 @@
     [440, 554, 659, 880].forEach((f, idx) => tone(f, 0.14, "triangle", 0.11, idx * 0.06));
   }
 
+  // 順子專屬音效（折扇展開清風聲＋清越玉磬五連音）
+  function playStraight() {
+    if (muted) return;
+    const ac = ensureCtx();
+    if (ac) {
+      const dur = 0.36;
+      const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const flt = ac.createBiquadFilter();
+      flt.type = "bandpass";
+      flt.Q.value = 1.6;
+      const now = ac.currentTime;
+      flt.frequency.setValueAtTime(600, now);
+      flt.frequency.exponentialRampToValueAtTime(2200, now + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(ac.destination);
+      src.start(now);
+    }
+    [587.33, 659.25, 783.99, 880, 1174.66].forEach((f, idx) => {
+      tone(f, 0.28, "sine", 0.1, idx * 0.055);
+      tone(f * 1.5, 0.16, "triangle", 0.04, idx * 0.055 + 0.012);
+    });
+  }
+
   function playAirplane() {
     const ac = ensureCtx();
     if (!ac) return;
@@ -438,6 +472,7 @@
     playCard,
     playPass,
     playDoubleSeq,
+    playStraight,
     playAirplane,
     playBomb,
     playChain2,
